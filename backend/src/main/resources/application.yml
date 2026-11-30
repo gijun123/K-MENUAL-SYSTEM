@@ -10,3 +10,10 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+
+# 최초 관리자 계정은 비어 있는 사용자 테이블에서 환경변수로 한 번만 생성합니다.
+app:
+  initial-admin:
+    enabled: ${INITIAL_ADMIN_ENABLED:false}
+    username: ${INITIAL_ADMIN_USERNAME:}
+    password: ${INITIAL_ADMIN_PASSWORD:}
