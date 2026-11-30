@@ -42,15 +42,71 @@ body {
 }
 
 .sidebar-account {
+  position: relative;
   margin-top: auto;
   padding-top: 1rem;
 }
 
+.account-menu {
+  position: relative;
+}
+
+.account-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.75rem;
+  border: 1px solid #d5dbe3;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.account-trigger::-webkit-details-marker {
+  display: none;
+}
+
+.account-trigger::after {
+  content: '⌃';
+}
+
+.account-menu:not([open]) .account-trigger::after {
+  content: '⌄';
+}
+
 .account-quick-menu {
+  position: absolute;
+  z-index: 20;
+  right: 0;
+  bottom: calc(100% + 0.5rem);
+  left: 0;
   display: grid;
-  justify-items: start;
-  gap: 0.5rem;
-  padding: 0.5rem 0 0 1rem;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  border: 1px solid #d5dbe3;
+  border-radius: 0.5rem;
+  background: #fff;
+  box-shadow: 0 0.35rem 1rem rgb(15 23 42 / 12%);
+}
+
+.account-quick-menu a,
+.account-quick-menu button {
+  padding: 0.55rem 0.65rem;
+  border: 0;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.account-quick-menu a:hover,
+.account-quick-menu button:hover,
+.account-quick-menu a[aria-current='page'] {
+  background: #f1f4f8;
 }
 
 .main-panel {
@@ -156,6 +212,93 @@ body {
   gap: 0.5rem;
 }
 
+.mypage-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(18rem, 0.8fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.mypage-card {
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid #d5dbe3;
+  border-radius: 0.75rem;
+  background: #fff;
+}
+
+.mypage-card h2 {
+  margin-top: 0;
+  font-size: 1.1rem;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.account-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.account-table th,
+.account-table td {
+  padding: 0.7rem 0.55rem;
+  border-bottom: 1px solid #e2e6eb;
+  text-align: left;
+}
+
+.account-table th:first-child,
+.account-table td:first-child {
+  width: 5rem;
+}
+
+.password-form {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.password-form label {
+  display: grid;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+
+.password-form input {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid #c7cfd9;
+  border-radius: 0.4rem;
+  font: inherit;
+}
+
+.password-form button {
+  justify-self: start;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid #9aa5b1;
+  border-radius: 0.4rem;
+  background: #f7f8fa;
+  font: inherit;
+  cursor: pointer;
+}
+
+.password-form button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.form-error {
+  margin: 0;
+  color: #a12622;
+}
+
+.form-status {
+  margin: 0;
+  color: #236b45;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -180,6 +323,10 @@ body {
   }
 
   .manual-detail-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .mypage-grid {
     grid-template-columns: 1fr;
   }
 }

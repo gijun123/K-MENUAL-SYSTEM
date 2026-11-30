@@ -13,7 +13,7 @@ const routes = {
     '/consultations': { component: ConsultationsPage, activePage: 'consultations' },
     '/manuals': { component: ManualsPage, activePage: 'manuals' },
     '/mypage': { component: MyPage },
-    '/admin': { component: AdminPage },
+    '/admin': { component: AdminPage, activePage: 'admin' },
 };
 
 function LoginForm({ csrf, busy, error, username, password, onUsernameChange, onPasswordChange, onSubmit }) {
@@ -246,6 +246,21 @@ export default function App() {
         ...user,
         name: user.name ?? user.username,
     };
+
+    if (pathname === '/admin' && user.role !== 'ADMIN') {
+        return (
+            <AppLayout activePage="admin" user={sidebarUser} onLogout={handleLogout}>
+                <section className="page-content">
+                    <h1>접근 권한이 없습니다</h1>
+                    <p>관리자 계정만 이 페이지를 열 수 있습니다.</p>
+                </section>
+            </AppLayout>
+        );
+    }
+
+    if (pathname === '/mypage') {
+        pageContent = <MyPage user={sidebarUser} csrf={csrf} />;
+    }
 
     return (
         <AppLayout

@@ -43,6 +43,11 @@ export default function Sidebar({ activePage, user = null, onLogout }) {
             </summary>
             <nav className="account-quick-menu" aria-label="사용자 메뉴">
               <a href="/mypage">마이페이지</a>
+              {user.role === 'ADMIN' && (
+                <a href="/admin" aria-current={activePage === 'admin' ? 'page' : undefined}>
+                  관리자 페이지
+                </a>
+              )}
               <button type="button" onClick={handleLogout}>로그아웃</button>
             </nav>
           </details>
