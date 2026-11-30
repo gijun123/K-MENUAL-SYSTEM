@@ -20,3 +20,10 @@ kmanual:
     storage-directory: ${MANUAL_STORAGE_DIRECTORY:local-data}
     write-enabled: ${MANUAL_WRITE_ENABLED:false}
     max-file-size-bytes: ${MANUAL_MAX_FILE_SIZE_BYTES:20971520}
+
+# 최초 관리자 초기화 설정
+app:
+  initial-admin:
+    enabled: ${INITIAL_ADMIN_ENABLED:false}
+    username: ${INITIAL_ADMIN_USERNAME:}
+    password: ${INITIAL_ADMIN_PASSWORD:}
