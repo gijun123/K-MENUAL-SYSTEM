@@ -1,5 +1,9 @@
 # 로컬 .env 값을 IntelliJ 실행 설정의 환경변수로 전달해 사용합니다.
 spring:
+  servlet:
+    multipart:
+      max-file-size: ${MANUAL_MAX_FILE_SIZE:20MB}
+      max-request-size: ${MANUAL_MAX_FILE_SIZE:20MB}
   datasource:
     url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3307}/${MYSQL_DATABASE:kmanual_dev}
     username: ${MYSQL_USER:kmanual_app}
@@ -10,3 +14,9 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+
+kmanual:
+  manuals:
+    storage-directory: ${MANUAL_STORAGE_DIRECTORY:local-data}
+    write-enabled: ${MANUAL_WRITE_ENABLED:false}
+    max-file-size-bytes: ${MANUAL_MAX_FILE_SIZE_BYTES:20971520}
