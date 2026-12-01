@@ -47,15 +47,22 @@ public class ManualController {
     }
 
     @GetMapping("/{manualId}/versions/{versionId}/file")
-    public ResponseEntity<Resource> file(@PathVariable int manualId, @PathVariable int versionId) {
-        ManualFile file = manualService.getVersionFile(manualId, versionId);
+    public ResponseEntity<Resource> file(
+            @PathVariable int manualId,
+            @PathVariable int versionId
+    ) {
+        Resource file = manualService.getVersionFile(manualId, versionId);
         String fileName = manualService.getVersionFileName(manualId, versionId);
+
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_PDF);
         headers.setContentDisposition(ContentDisposition.inline()
                 .filename(fileName, StandardCharsets.UTF_8)
                 .build());
-        return ResponseEntity.ok().headers(headers).body(file.resource());
+
+        return ResponseEntity.ok()
+                .headers(headers)
+                .body(file);
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
