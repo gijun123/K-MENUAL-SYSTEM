@@ -227,7 +227,7 @@ export default function App() {
 
     if (manualDetailMatch) {
         activePage = 'manuals';
-        pageContent = <ManualDetailPage manualId={Number(manualDetailMatch[1])} />;
+        pageContent = <ManualDetailPage manualId={Number(manualDetailMatch[1])} username={user.username} />;
     } else {
         const route = routes[pathname];
 
@@ -242,7 +242,7 @@ export default function App() {
 
         const Page = route.component;
         activePage = route.activePage;
-        pageContent = <Page />;
+        pageContent = <Page username={user.username} role={user.role} />;
     }
 
     const sidebarUser = {

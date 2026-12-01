@@ -1,12 +1,13 @@
 /** 담당: 권현재 — 최신 PDF와 버전 기록을 보여주는 매뉴얼 상세 화면입니다. */
 import { useEffect, useState } from 'react';
 import { getManual } from '../api/manualApi.js';
+import { rememberManual } from '../api/recentManuals.js';
 
 function formatDate(value) {
   return value ? new Date(value).toLocaleDateString('sv-SE') : '—';
 }
 
-export default function ManualDetailPage({ manualId }) {
+export default function ManualDetailPage({ manualId, username }) {
   const [manual, setManual] = useState(null);
   const [selectedVersionId, setSelectedVersionId] = useState(null);
   const [showAllVersions, setShowAllVersions] = useState(false);
@@ -19,6 +20,7 @@ export default function ManualDetailPage({ manualId }) {
         if (!isCurrent) return;
         setManual(data);
         setSelectedVersionId(data.versions[0]?.id ?? null);
+        if (data.versions.length) rememberManual(username, data.id);
       })
       .catch((requestError) => {
         if (isCurrent) setError(requestError.message);
@@ -26,7 +28,7 @@ export default function ManualDetailPage({ manualId }) {
     return () => {
       isCurrent = false;
     };
-  }, [manualId]);
+  }, [manualId, username]);
 
   if (error) {
     return (

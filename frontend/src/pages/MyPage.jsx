@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react';
 import { changeMyPassword, getMyConsultations } from '../api/myPageApi.js';
 
 export default function MyPage({ user, csrf }) {
-  const [consultations, setConsultations] = useState([]);
+  const [consultationPage, setConsultationPage] = useState(null);
+  const [requestedPage, setRequestedPage] = useState(1);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -14,22 +16,27 @@ export default function MyPage({ user, csrf }) {
   const [message, setMessage] = useState('');
 
   useEffect(() => {
-    let isCurrent = true;
-    getMyConsultations()
-      .then((items) => {
-        if (isCurrent) setConsultations(items);
+    const controller = new AbortController();
+    getMyConsultations(requestedPage, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setConsultationPage(result);
       })
       .catch((error) => {
-        if (isCurrent) setLoadError(error.message);
+        if (!controller.signal.aborted) setLoadError(error.message);
       })
       .finally(() => {
-        if (isCurrent) setIsLoading(false);
+        if (!controller.signal.aborted) setIsLoading(false);
       });
 
-    return () => {
-      isCurrent = false;
-    };
-  }, []);
+    return () => controller.abort();
+  }, [requestedPage, loadAttempt]);
+
+  function requestConsultationPage(page) {
+    setLoadError('');
+    setIsLoading(true);
+    setRequestedPage(page);
+    setLoadAttempt((attempt) => attempt + 1);
+  }
 
   async function handlePasswordChange(event) {
     event.preventDefault();
@@ -72,10 +79,14 @@ export default function MyPage({ user, csrf }) {
       <div className="mypage-grid">
         <section className="mypage-card" aria-labelledby="my-consultations-heading">
           <h2 id="my-consultations-heading">내가 등록한 상담 이력</h2>
-          {loadError && <p role="alert">{loadError}</p>}
           {isLoading ? (
-            <p>상담 이력을 불러오는 중입니다.</p>
-          ) : consultations.length === 0 ? (
+            <p role="status">상담 이력을 불러오는 중입니다.</p>
+          ) : loadError ? (
+            <div className="consultation-load-error">
+              <p role="alert">{loadError}</p>
+              <button type="button" onClick={() => requestConsultationPage(requestedPage)}>다시 시도</button>
+            </div>
+          ) : !consultationPage?.items.length ? (
             <p>등록한 상담 이력이 없습니다.</p>
           ) : (
             <div className="table-scroll">
@@ -87,7 +98,7 @@ export default function MyPage({ user, csrf }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {consultations.map((consultation) => (
+                  {consultationPage.items.map((consultation) => (
                     <tr key={consultation.id}>
                       <td>{consultation.id}</td>
                       <td>{consultation.title}</td>
@@ -96,6 +107,15 @@ export default function MyPage({ user, csrf }) {
                 </tbody>
               </table>
             </div>
+          )}
+          {consultationPage?.totalPages > 1 && (
+            <nav className="consultation-pagination" aria-label="내 상담 이력 페이지">
+              <button type="button" disabled={isLoading || consultationPage.page <= 1}
+                onClick={() => requestConsultationPage(consultationPage.page - 1)}>이전</button>
+              <span role="status">{consultationPage.page} / {consultationPage.totalPages}페이지</span>
+              <button type="button" disabled={isLoading || consultationPage.page >= consultationPage.totalPages}
+                onClick={() => requestConsultationPage(consultationPage.page + 1)}>다음</button>
+            </nav>
           )}
         </section>
 

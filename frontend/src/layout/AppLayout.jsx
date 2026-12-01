@@ -1,11 +1,78 @@
 /** 로그인 후 페이지에서 공유하는 기본 레이아웃입니다. */
+import { createContext, useEffect, useRef, useState } from 'react';
+import { getTeamStatus, updateActivity } from '../api/dashboardApi.js';
 import Sidebar from './Sidebar.jsx';
 
+export const TeamActivityContext = createContext(null);
+
 export default function AppLayout({ activePage, user = null, onLogout, children }) {
+  const [team, setTeam] = useState(null);
+  const [teamError, setTeamError] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const [updatedStatus, setUpdatedStatus] = useState(null);
+  const updating = useRef(false);
+  const readVersion = useRef(0);
+  const username = user?.username;
+
+  useEffect(() => {
+    if (!username) return;
+    const controller = new AbortController();
+    async function refresh() {
+      if (updating.current) return;
+      const version = ++readVersion.current;
+      try {
+        const members = await getTeamStatus(controller.signal);
+        if (controller.signal.aborted || version !== readVersion.current) return;
+        setTeam(members);
+        setTeamError(false);
+      } catch {
+        if (!controller.signal.aborted && version === readVersion.current) setTeamError(true);
+      }
+    }
+    refresh();
+    const interval = activePage === 'dashboard' ? window.setInterval(refresh, 30000) : null;
+    return () => {
+      controller.abort();
+      if (interval !== null) window.clearInterval(interval);
+    };
+  }, [activePage, revision, username]);
+
+  async function selectStatus(status) {
+    if (updating.current) return;
+    updating.current = true;
+    // 저장 전에 시작된 조회가 새 상태를 덮어쓰지 않게 합니다.
+    readVersion.current++;
+    setSaving(true);
+    setSaveError(false);
+    try {
+      await updateActivity(status);
+      setUpdatedStatus({ username, status });
+      setTeam((members) => members?.map((member) => (
+        member.username === username ? { ...member, status } : member
+      )) ?? null);
+    } catch {
+      setSaveError(true);
+    } finally {
+      updating.current = false;
+      setSaving(false);
+      setRevision((value) => value + 1);
+    }
+  }
+
+  const ownStatus = team?.find((member) => member.username === username)?.status
+    ?? (updatedStatus?.username === username ? updatedStatus?.status : user?.activityStatus);
+  const reloadTeam = () => setRevision((value) => value + 1);
+
   return (
-    <div className="app-shell">
-      <Sidebar activePage={activePage} user={user} onLogout={onLogout} />
-      <main className="main-panel">{children}</main>
-    </div>
+    <TeamActivityContext.Provider value={{ team, teamError, reloadTeam }}>
+      <div className="app-shell">
+        <Sidebar activePage={activePage} user={user} onLogout={onLogout}
+          activityStatus={ownStatus} onActivityChange={selectStatus} activitySaving={saving}
+          activityError={saveError} />
+        <main className="main-panel">{children}</main>
+      </div>
+    </TeamActivityContext.Provider>
   );
 }

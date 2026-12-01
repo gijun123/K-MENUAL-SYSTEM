@@ -3,6 +3,7 @@ package com.kone.manual.config;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -18,7 +19,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JdbcTemplate jdbc) {
         http
                 .csrf(Customizer.withDefaults())
                 .authorizeHttpRequests(authorize -> authorize
@@ -28,14 +29,22 @@ public class SecurityConfig {
                         .anyRequest().permitAll())
                 .formLogin(form -> form
                         .loginProcessingUrl("/api/auth/login")
-                        .successHandler((request, response, authentication) ->
-                                response.setStatus(HttpServletResponse.SC_NO_CONTENT))
+                        .successHandler((request, response, authentication) -> {
+                            jdbc.update("UPDATE users SET activity_status = 'ACTIVE' WHERE username = ?",
+                                    authentication.getName());
+                            response.setStatus(HttpServletResponse.SC_NO_CONTENT);
+                        })
                         .failureHandler((request, response, exception) ->
                                 response.setStatus(HttpServletResponse.SC_UNAUTHORIZED)))
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")
-                        .logoutSuccessHandler((request, response, authentication) ->
-                                response.setStatus(HttpServletResponse.SC_NO_CONTENT))
+                        .logoutSuccessHandler((request, response, authentication) -> {
+                            if (authentication != null) {
+                                jdbc.update("UPDATE users SET activity_status = 'OFFLINE' WHERE username = ?",
+                                        authentication.getName());
+                            }
+                            response.setStatus(HttpServletResponse.SC_NO_CONTENT);
+                        })
                         .invalidateHttpSession(true)
                         .clearAuthentication(true)
                         .deleteCookies("JSESSIONID"))

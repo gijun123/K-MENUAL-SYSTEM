@@ -36,11 +36,15 @@ public class AuthController {
     public AuthUserResponse currentUser(@AuthenticationPrincipal UserDetails userDetails) {
         String role = userDetails.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
-                .filter(authority -> authority.startsWith("ROLE_"))
+                .filter(authority -> authority != null && authority.startsWith("ROLE_"))
                 .map(authority -> authority.substring("ROLE_".length()))
                 .findFirst()
                 .orElse("USER");
-        return new AuthUserResponse(userDetails.getUsername(), role);
+        String activityStatus = jdbcTemplate.queryForObject(
+                "SELECT activity_status FROM users WHERE username = ?",
+                String.class,
+                userDetails.getUsername());
+        return new AuthUserResponse(userDetails.getUsername(), role, activityStatus);
     }
 
     @PutMapping("/password")
@@ -69,7 +73,7 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 
-    public record AuthUserResponse(String username, String role) {
+    public record AuthUserResponse(String username, String role, String activityStatus) {
     }
 
     public record PasswordChangeRequest(String currentPassword, String newPassword) {

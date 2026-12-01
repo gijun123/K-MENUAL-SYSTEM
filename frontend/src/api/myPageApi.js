@@ -9,8 +9,8 @@ async function request(url, options) {
   return response.json();
 }
 
-export function getMyConsultations() {
-  return request('/api/consultations/mine', { credentials: 'same-origin' });
+export function getMyConsultations(page, signal) {
+  return request(`/api/consultations/mine?page=${page}`, { credentials: 'same-origin', signal });
 }
 
 export function changeMyPassword(currentPassword, newPassword, csrf) {
