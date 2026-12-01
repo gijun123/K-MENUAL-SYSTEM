@@ -1,0 +1,374 @@
+/* 공통 화면을 배치하고 좁은 화면에서 구조를 세로로 전환합니다. */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  margin: 0;
+  font-family: sans-serif;
+}
+
+.app-shell {
+  display: grid;
+  grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.sidebar {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+  padding: 1rem;
+  border-right: 1px solid #e2e8ef;
+  background: #f8fafb;
+  color: #172333;
+}
+
+.sidebar-header {
+  padding: 0.5rem 0.75rem;
+}
+
+.sidebar .brand {
+  color: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.sidebar .separator {
+  border-color: #e2e8ef;
+}
+
+.primary-nav {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.sidebar .nav-link,
+.sidebar .login-link {
+  display: block;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.sidebar .nav-link:hover,
+.sidebar .login-link:hover,
+.account-trigger:hover {
+  background: #edf1f5;
+}
+
+.sidebar .nav-link[aria-current='page'] {
+  background: #e4f1ec;
+  color: #195343;
+  font-weight: 700;
+}
+
+.sidebar :is(a, button, summary):focus-visible {
+  outline: 2px solid #29705e;
+  outline-offset: 2px;
+}
+
+.sidebar-account {
+  position: relative;
+  margin-top: auto;
+  padding-top: 1rem;
+}
+
+.account-menu {
+  position: relative;
+}
+
+.account-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.75rem;
+  border: 1px solid #d5dbe3;
+  border-radius: 0.5rem;
+  background: #fff;
+  cursor: pointer;
+  list-style: none;
+}
+
+.account-trigger strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.account-trigger span {
+  color: #536375;
+  font-size: 0.75rem;
+}
+
+.account-trigger::-webkit-details-marker {
+  display: none;
+}
+
+.account-trigger::after {
+  content: '⌃';
+}
+
+.account-menu:not([open]) .account-trigger::after {
+  content: '⌄';
+}
+
+.account-quick-menu {
+  position: absolute;
+  z-index: 20;
+  right: 0;
+  bottom: calc(100% + 0.5rem);
+  left: 0;
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  border: 1px solid #d5dbe3;
+  border-radius: 0.5rem;
+  background: #fff;
+  box-shadow: 0 0.35rem 1rem rgb(15 23 42 / 12%);
+}
+
+.account-quick-menu a,
+.account-quick-menu button {
+  padding: 0.55rem 0.65rem;
+  border: 0;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.account-quick-menu a:hover,
+.account-quick-menu button:hover,
+.account-quick-menu a[aria-current='page'] {
+  background: #f1f4f8;
+}
+
+.main-panel {
+  min-width: 0;
+}
+
+.page-content {
+  width: min(100%, 72rem);
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.page-section {
+  margin-top: 1.5rem;
+}
+
+.separator {
+  width: 100%;
+  margin: 1rem 0;
+  border: 0;
+  border-top: 1px solid;
+}
+
+.search-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.search-input {
+  flex: 1;
+}
+
+.search-input input {
+  width: 100%;
+  min-width: 12rem;
+}
+
+.manual-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.manual-table th,
+.manual-table td {
+  padding: 0.5rem;
+  border-bottom: 1px solid;
+  text-align: left;
+}
+
+.manual-detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(14rem, 18rem);
+  gap: 1rem;
+}
+
+.manual-pdf-viewer {
+  width: 100%;
+  min-height: 70vh;
+}
+
+.manual-version-sidebar li {
+  margin-block: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.manual-context-menu {
+  position: fixed;
+  z-index: 10;
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid;
+}
+
+.manual-dialog {
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+}
+
+.manual-dialog form {
+  display: grid;
+  gap: 1rem;
+}
+
+.manual-dialog label {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: end;
+  gap: 0.5rem;
+}
+
+.mypage-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(18rem, 0.8fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.mypage-card {
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid #d5dbe3;
+  border-radius: 0.75rem;
+  background: #fff;
+}
+
+.mypage-card h2 {
+  margin-top: 0;
+  font-size: 1.1rem;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.account-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.account-table th,
+.account-table td {
+  padding: 0.7rem 0.55rem;
+  border-bottom: 1px solid #e2e6eb;
+  text-align: left;
+}
+
+.account-table th:first-child,
+.account-table td:first-child {
+  width: 5rem;
+}
+
+.password-form {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.password-form label {
+  display: grid;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+
+.password-form input {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid #c7cfd9;
+  border-radius: 0.4rem;
+  font: inherit;
+}
+
+.password-form button {
+  justify-self: start;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid #9aa5b1;
+  border-radius: 0.4rem;
+  background: #f7f8fa;
+  font: inherit;
+  cursor: pointer;
+}
+
+.password-form button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.form-error {
+  margin: 0;
+  color: #a12622;
+}
+
+.form-status {
+  margin: 0;
+  color: #236b45;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 40rem) {
+  .app-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    min-height: 0;
+    border-right: 0;
+    border-bottom: 1px solid #e2e8ef;
+  }
+
+  .sidebar-account {
+    margin-top: 1rem;
+  }
+
+  .manual-detail-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .mypage-grid {
+    grid-template-columns: 1fr;
+  }
+}
