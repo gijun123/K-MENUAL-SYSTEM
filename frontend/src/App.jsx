@@ -7,6 +7,7 @@ import ManualDetailPage from './pages/ManualDetailPage.jsx';
 import ManualsPage from './pages/ManualsPage.jsx';
 import MyPage from './pages/MyPage.jsx';
 import './styles/layout.css';
+import './App.css';
 
 const routes = {
     '/': { component: DashboardPage, activePage: 'dashboard' },
@@ -18,14 +19,13 @@ const routes = {
 
 function LoginForm({ csrf, busy, error, username, password, onUsernameChange, onPasswordChange, onSubmit }) {
     return (
-        <main className="page-content">
-            <h1>로그인</h1>
-            <p>관리자가 발급한 계정으로 로그인하세요.</p>
+        <main className="auth-page">
+            <section className="auth-card">
+                <h1>로그인</h1>
+                <p className="intro">관리자가 발급한 계정으로 로그인하세요.</p>
 
-            <form onSubmit={onSubmit}>
-                <p>
+                <form onSubmit={onSubmit}>
                     <label htmlFor="username">아이디</label>
-                    <br />
                     <input
                         id="username"
                         name="username"
@@ -35,11 +35,7 @@ function LoginForm({ csrf, busy, error, username, password, onUsernameChange, on
                         maxLength={50}
                         required
                     />
-                </p>
-
-                <p>
                     <label htmlFor="password">비밀번호</label>
-                    <br />
                     <input
                         id="password"
                         name="password"
@@ -49,14 +45,13 @@ function LoginForm({ csrf, busy, error, username, password, onUsernameChange, on
                         onChange={(event) => onPasswordChange(event.target.value)}
                         required
                     />
-                </p>
+                    {error && <p className="error-message" role="alert">{error}</p>}
 
-                {error && <p role="alert">{error}</p>}
-
-                <button type="submit" disabled={busy || !csrf}>
-                    {busy ? '처리 중...' : '로그인'}
-                </button>
-            </form>
+                    <button className="primary-button" type="submit" disabled={busy || !csrf}>
+                        {busy ? '처리 중...' : '로그인'}
+                    </button>
+                </form>
+            </section>
         </main>
     );
 }
@@ -166,6 +161,7 @@ export default function App() {
     async function handleLogout() {
         if (!csrf) return;
 
+        const logoutErrorMessage = '로그아웃 요청에 실패했습니다. 다시 시도해주세요.';
         setBusy(true);
         setError('');
 
@@ -177,13 +173,14 @@ export default function App() {
             });
 
             if (!response.ok) {
-                throw new Error('로그아웃에 실패했습니다.');
+                setError(logoutErrorMessage);
+                return;
             }
 
             setUser(null);
             window.location.assign('/login');
         } catch {
-            setError('로그아웃 요청에 실패했습니다. 다시 시도해주세요.');
+            setError(logoutErrorMessage);
         } finally {
             setBusy(false);
         }
@@ -191,9 +188,11 @@ export default function App() {
 
     if (busy && !csrf) {
         return (
-            <main className="page-content">
-                <p>연결 중...</p>
-                {error && <p role="alert">{error}</p>}
+            <main className="auth-page">
+                <section className="auth-card">
+                    <p className="status-message" role="status">연결 중...</p>
+                    {error && <p className="error-message" role="alert">{error}</p>}
+                </section>
             </main>
         );
     }
@@ -214,7 +213,11 @@ export default function App() {
     }
 
     if (pathname === '/login') {
-        return <main className="page-content"><p>대시보드로 이동 중...</p></main>;
+        return (
+            <main className="auth-page">
+                <p className="status-message" role="status">대시보드로 이동 중...</p>
+            </main>
+        );
     }
 
     const manualDetailMatch = pathname.match(/^\/manuals\/(\d+)$/);
