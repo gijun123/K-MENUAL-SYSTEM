@@ -11,6 +11,8 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    placeholders:
+      dashboardSampleData: ${DASHBOARD_SAMPLE_DATA:false}
 
 server:
   port: ${SERVER_PORT:8080}
