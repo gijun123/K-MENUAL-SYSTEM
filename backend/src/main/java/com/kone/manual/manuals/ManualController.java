@@ -49,7 +49,7 @@ public class ManualController {
 
     @GetMapping("/capabilities")
     public ManualCapabilities capabilities(HttpServletRequest request) {
-        return new ManualCapabilities(request.isUserInRole("ADMIN") && manualService.canManage());
+        return new ManualCapabilities(request.isUserInRole("ADMIN"));
     }
 
     @GetMapping("/{manualId}")

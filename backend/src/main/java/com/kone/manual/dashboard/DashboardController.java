@@ -42,10 +42,11 @@ public class DashboardController {
                 FROM consultations c JOIN users u ON u.id = c.author_id
                 WHERE (:admin OR u.username = :username)
                 """;
+        String allConsultations = "FROM consultations c JOIN users u ON u.id = c.author_id";
 
         var recentConsultations = jdbc.query("""
                 SELECT c.id, c.school_name, c.inquiry_type, u.username, c.created_at
-                """ + visibleConsultations + """
+                """ + allConsultations + """
                 ORDER BY c.created_at DESC, c.id DESC LIMIT 5
         """, parameters, (row, index) -> new RecentConsultation(row.getInt("id"),
                 row.getString("school_name"), row.getString("inquiry_type"), row.getString("username"),
