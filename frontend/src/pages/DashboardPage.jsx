@@ -2,6 +2,7 @@
 import { useContext, useEffect, useState } from 'react';
 import { activityLabels, getDashboard } from '../api/dashboardApi.js';
 import { getManuals } from '../api/manualApi.js';
+import { getMyConsultations } from '../api/myPageApi.js';
 import { readRecentManualIds } from '../api/recentManuals.js';
 import { TeamActivityContext } from '../layout/AppLayout.jsx';
 import DashboardNotices from './DashboardNotices.jsx';
@@ -10,12 +11,18 @@ const empty = '데이터 없음';
 const number = new Intl.NumberFormat('ko-KR');
 const axisNumber = new Intl.NumberFormat('ko-KR', { notation: 'compact' });
 
-function Panel({ title, href, actions, children }) {
+function Panel({ title, href, actions, children, className = '' }) {
   return (
-    <section className="dashboard-panel">
+    <section className={`dashboard-panel ${className}`.trim()}>
       <header>
         <h2>{title}</h2>
-        {href && <a href={href} aria-label={`${title} 전체 보기`}>전체 보기</a>}
+        {href && (
+          <a className="dashboard-panel-more" href={href} aria-label={`${title} 전체 보기`} title="전체 보기">
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
+              <path d="M3.5 10h12m-5-5 5 5-5 5" />
+            </svg>
+          </a>
+        )}
         {actions}
       </header>
       {children}
@@ -114,6 +121,39 @@ function TrendChart({ trend, hourly = false }) {
   );
 }
 
+function MyRecentConsultations() {
+  const [items, setItems] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getMyConsultations(1, controller.signal)
+      .then(({ items }) => { if (!controller.signal.aborted) setItems(items.slice(0, 5)); })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [attempt]);
+
+  return (
+    <Panel title="내가 등록한 상담" href="/mypage" className="dashboard-my-consultations">
+      {failed ? <LoadError onRetry={() => { setFailed(false); setAttempt((value) => value + 1); }} /> : items?.length ? (
+        <ul className="dashboard-list dashboard-consultation-list">
+          {items.map(({ id, schoolName, inquiryType }) => (
+            <li key={id}>
+              <a className="dashboard-consultation-row is-mine" href={`/consultations?id=${id}`}>
+                <span className="dashboard-consultation-school" title={schoolName}>{schoolName || '학교명 없음'}</span>
+                <span className="dashboard-consultation-type" title={inquiryType || '문의 유형 없음'}>
+                  {inquiryType || '—'}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="dashboard-placeholder">{items ? '등록한 상담이 없습니다.' : '불러오는 중…'}</p>}
+    </Panel>
+  );
+}
+
 function DashboardContent({ data, loading, activity, canManageNotices, recentManuals, manualError, onManualRetry }) {
   const [period, setPeriod] = useState('weekly');
   const {
@@ -162,15 +202,20 @@ function DashboardContent({ data, loading, activity, canManageNotices, recentMan
         <Panel title="최근 상담 이력" href="/consultations">
           {recentConsultations.length ? (
             <ul className="dashboard-list dashboard-consultation-list">
-              {recentConsultations.slice(0, 5).map(({ id, title, username, createdAt }) => (
+              {recentConsultations.slice(0, 5).map(({ id, schoolName, inquiryType, username, createdAt }) => (
                 <li key={id}>
-                  <strong className="dashboard-row-title" title={title}>{title}</strong>
-                  <small className="dashboard-row-author" title={username}>{username}</small>
-                  {createdAt ? (
-                    <time dateTime={createdAt} title={createdAt.slice(0, 16).replace('T', ' ')}>
-                      {createdAt.slice(5, 16).replace('T', ' ')}
-                    </time>
-                  ) : <small>시각 없음</small>}
+                  <a className="dashboard-consultation-row" href={`/consultations?id=${id}`}>
+                    <span className="dashboard-consultation-school" title={schoolName}>{schoolName || '학교명 없음'}</span>
+                    <span className="dashboard-consultation-type" title={inquiryType || '문의 유형 없음'}>
+                      {inquiryType || '—'}
+                    </span>
+                    <small className="dashboard-row-author" title={username}>{username}</small>
+                    {createdAt ? (
+                      <time dateTime={createdAt} title={createdAt.slice(0, 16).replace('T', ' ')}>
+                        {createdAt.slice(5, 16).replace('T', ' ')}
+                      </time>
+                    ) : <small>시각 없음</small>}
+                  </a>
                 </li>
               ))}
             </ul>
@@ -178,16 +223,19 @@ function DashboardContent({ data, loading, activity, canManageNotices, recentMan
         </Panel>
         <Panel title="최근 조회 매뉴얼" href="/manuals">
           {manualError ? <LoadError onRetry={onManualRetry} /> : recentManuals?.length ? (
-            <ul className="dashboard-list">
+            <ul className="dashboard-list dashboard-manual-list">
               {recentManuals.map(({ id, title, latestVersionNumber }) => (
                 <li key={id}>
-                  <a className="dashboard-row-title" href={`/manuals/${id}`} title={title}>{title}</a>
-                  {latestVersionNumber != null && <small>v{latestVersionNumber}</small>}
+                  <a className="dashboard-manual-row" href={`/manuals/${id}`} title={title}>
+                    <span className="dashboard-row-title">{title}</span>
+                    {latestVersionNumber != null && <small>V{latestVersionNumber}</small>}
+                  </a>
                 </li>
               ))}
             </ul>
           ) : <p className="dashboard-placeholder">{recentManuals ? empty : '불러오는 중…'}</p>}
         </Panel>
+        <MyRecentConsultations />
         <DashboardNotices canManage={canManageNotices} />
       </div>
       <div className="dashboard-charts">

@@ -8,6 +8,11 @@ import ManualsPage from './pages/ManualsPage.jsx';
 import MyPage from './pages/MyPage.jsx';
 import './styles/layout.css';
 import './App.css';
+import './styles/dashboard.css';
+import './styles/manual.css';
+import './styles/mypage.css';
+import './styles/dashboard-notices.css';
+import './styles/sidebar.css';
 
 const routes = {
     '/': { component: DashboardPage, activePage: 'dashboard' },

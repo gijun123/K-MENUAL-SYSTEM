@@ -31,6 +31,10 @@ export function getNotices(signal) {
   return request('/api/notices', { signal });
 }
 
+export function getNoticePage(page, signal) {
+  return request(`/api/notices/page?page=${page}`, { signal });
+}
+
 export function getNotice(id, signal) {
   return request(`/api/notices/${id}`, { signal });
 }
@@ -39,6 +43,10 @@ export function saveNotice(id, body) {
   return id == null
     ? writeJson('/api/admin/notices', 'POST', body)
     : writeJson(`/api/admin/notices/${id}`, 'PUT', body);
+}
+
+export function deleteNotice(id) {
+  return writeJson(`/api/admin/notices/${id}`, 'DELETE', {});
 }
 export const activityLabels = {
   ACTIVE: '활동 중',

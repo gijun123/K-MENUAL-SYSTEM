@@ -6,6 +6,13 @@ import Sidebar from './Sidebar.jsx';
 export const TeamActivityContext = createContext(null);
 
 export default function AppLayout({ activePage, user = null, onLogout, children }) {
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem('kmanual.sidebar-collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [team, setTeam] = useState(null);
   const [teamError, setTeamError] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -65,12 +72,24 @@ export default function AppLayout({ activePage, user = null, onLogout, children 
     ?? (updatedStatus?.username === username ? updatedStatus?.status : user?.activityStatus);
   const reloadTeam = () => setRevision((value) => value + 1);
 
+  function toggleSidebar() {
+    setIsSidebarCollapsed((collapsed) => {
+      const nextCollapsed = !collapsed;
+      try {
+        window.localStorage.setItem('kmanual.sidebar-collapsed', String(nextCollapsed));
+      } catch {
+        // 저장소를 사용할 수 없어도 현재 화면에서는 접기 상태를 적용합니다.
+      }
+      return nextCollapsed;
+    });
+  }
+
   return (
     <TeamActivityContext.Provider value={{ team, teamError, reloadTeam }}>
-      <div className="app-shell">
+      <div className={isSidebarCollapsed ? 'app-shell is-sidebar-collapsed' : 'app-shell'}>
         <Sidebar activePage={activePage} user={user} onLogout={onLogout}
           activityStatus={ownStatus} onActivityChange={selectStatus} activitySaving={saving}
-          activityError={saveError} />
+          activityError={saveError} collapsed={isSidebarCollapsed} onToggleCollapse={toggleSidebar} />
         <main className="main-panel">{children}</main>
       </div>
     </TeamActivityContext.Provider>

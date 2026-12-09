@@ -1,0 +1,196 @@
+/** 공통 사이드바의 접기 상태와 접힌 상태의 탐색 아이콘을 관리합니다. */
+.app-shell {
+  transition: grid-template-columns 180ms ease;
+}
+
+.app-shell.is-sidebar-collapsed {
+  grid-template-columns: 4.75rem minmax(0, 1fr);
+}
+
+.sidebar-header {
+  position: relative;
+  display: block;
+  padding-right: 2.75rem;
+}
+
+.sidebar-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.sidebar-toggle {
+  display: grid;
+  flex: 0 0 2.25rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.sidebar-toggle img {
+  display: block;
+  width: 1.25rem;
+  height: 1.25rem;
+  transition: transform 180ms ease;
+}
+
+.sidebar-toggle:hover {
+  border-color: var(--ui-border);
+  background: var(--ui-background);
+}
+
+.sidebar-toggle:focus-visible {
+  outline-offset: 2px;
+}
+
+.sidebar.is-collapsed {
+  padding-inline: 0.5rem;
+}
+
+.sidebar.is-collapsed .sidebar-header {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.sidebar.is-collapsed .brand,
+.sidebar.is-collapsed > .separator,
+.sidebar.is-collapsed .nav-link-label,
+.sidebar.is-collapsed .activity-label,
+.sidebar.is-collapsed .account-identity,
+.sidebar.is-collapsed .account-chevron {
+  display: none;
+}
+
+.sidebar.is-collapsed .sidebar-toggle img {
+  transform: rotate(180deg);
+}
+
+.sidebar .nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.nav-link-icon {
+  display: block;
+  flex: 0 0 1.25rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sidebar.is-collapsed .nav-link {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.sidebar.is-collapsed .account-controls {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+  border: 0;
+  background: transparent;
+}
+
+.sidebar.is-collapsed .activity-trigger,
+.sidebar.is-collapsed .account-trigger {
+  justify-content: center;
+  min-height: 2.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius);
+}
+
+.account-avatar {
+  display: none;
+}
+
+.sidebar.is-collapsed .account-avatar {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  font-size: var(--ui-text-small);
+  font-weight: 700;
+}
+
+.sidebar.is-collapsed .account-quick-menu,
+.sidebar.is-collapsed .activity-options {
+  right: auto;
+  bottom: 0;
+  left: calc(100% + 0.5rem);
+  min-width: 10rem;
+}
+
+@media (max-width: 40rem) {
+  .app-shell,
+  .app-shell.is-sidebar-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sidebar.is-collapsed {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.375rem 0.625rem;
+  }
+
+  .sidebar.is-collapsed .sidebar-header {
+    display: grid;
+    min-height: 2.25rem;
+    padding: 0;
+    place-items: center;
+  }
+
+  .sidebar.is-collapsed .sidebar-toggle {
+    position: static;
+  }
+
+  .sidebar.is-collapsed .primary-nav {
+    display: flex;
+    justify-content: center;
+    gap: 0.25rem;
+  }
+
+  .sidebar.is-collapsed .nav-link {
+    width: 2.5rem;
+    min-height: 2.5rem;
+    padding: 0;
+  }
+
+  .sidebar.is-collapsed .sidebar-account {
+    margin: 0;
+    padding: 0;
+  }
+
+  .sidebar.is-collapsed .account-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.125rem;
+  }
+
+  .sidebar.is-collapsed .activity-trigger,
+  .sidebar.is-collapsed .account-trigger {
+    min-width: 2.25rem;
+    min-height: 2.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell,
+  .sidebar-toggle img {
+    transition: none;
+  }
+}
