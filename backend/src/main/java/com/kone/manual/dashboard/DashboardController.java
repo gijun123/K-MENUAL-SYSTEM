@@ -44,11 +44,12 @@ public class DashboardController {
                 """;
 
         var recentConsultations = jdbc.query("""
-                SELECT c.id, c.title, u.username, c.created_at
+                SELECT c.id, c.school_name, c.inquiry_type, u.username, c.created_at
                 """ + visibleConsultations + """
                 ORDER BY c.created_at DESC, c.id DESC LIMIT 5
-                """, parameters, (row, index) -> new RecentConsultation(row.getInt("id"),
-                row.getString("title"), row.getString("username"), row.getObject("created_at", LocalDateTime.class)));
+        """, parameters, (row, index) -> new RecentConsultation(row.getInt("id"),
+                row.getString("school_name"), row.getString("inquiry_type"), row.getString("username"),
+                row.getObject("created_at", LocalDateTime.class)));
         var recentManuals = jdbc.query("""
                 SELECT m.id, m.title, v.version_number, v.created_at
                 FROM manuals m
@@ -111,6 +112,7 @@ public class DashboardController {
     public record InquiryCount(String label, long count) {}
     public record HourlyCount(int hour, Long count) {}
     public record DailyCount(LocalDate day, long count) {}
-    public record RecentConsultation(int id, String title, String username, LocalDateTime createdAt) {}
+    public record RecentConsultation(int id, String schoolName, String inquiryType, String username,
+                                     LocalDateTime createdAt) {}
     public record RecentManual(int id, String title, int versionNumber, LocalDateTime updatedAt) {}
 }

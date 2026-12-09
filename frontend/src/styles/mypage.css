@@ -1,0 +1,140 @@
+/** 마이페이지의 상담 내용 열과 테이블 너비를 관리합니다. */
+.mypage-consultation-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.mypage-consultation-table th:first-child { width: 3.5rem; }
+.mypage-consultation-table th:nth-child(2) { width: 26%; }
+.mypage-consultation-table th:nth-child(3) { width: 22%; }
+.mypage-consultation-table th:nth-child(4) { width: auto; }
+
+.mypage-consultation-content {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ui-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+
+/* mypage 전용 스타일: 공통 선언은 layout.css를 사용합니다. */
+.mypage-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(18rem, 0.8fr);
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.mypage-table-scroll {
+  max-width: 100%;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+
+.mypage-table-scroll:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+.mypage-consultation-table {
+  min-width: 36rem;
+  table-layout: fixed;
+}
+
+.mypage-consultation-table th:first-child {
+  width: 5rem;
+}
+
+.mypage-consultation-table th:nth-child(2) { width: 53%; }
+
+.mypage-consultation-table th:nth-child(3) { width: 33%; }
+
+.mypage-consultation-table th:first-child,
+.mypage-consultation-table td:first-child {
+  white-space: nowrap;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.mypage-consultation-link {
+  display: flex;
+  min-width: 0;
+  min-height: 2.5rem;
+  align-items: center;
+  margin: -0.5rem -0.625rem;
+  padding: 0.5rem 0.625rem;
+  color: var(--ui-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mypage-consultation-link > span,
+.mypage-consultation-type {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mypage-consultation-link:hover,
+.mypage-consultation-link:focus-visible {
+  color: var(--ui-accent);
+}
+
+/* 문의 내용 열을 포함해 좁은 폭에서도 표 전체를 컨테이너 안에 맞춥니다. */
+.mypage-consultation-table { width: 100%; min-width: 0; }
+.mypage-consultation-table th:nth-child(2) { width: 26%; }
+.mypage-consultation-table th:nth-child(3) { width: 22%; }
+.mypage-consultation-table th:nth-child(4) { width: auto; }
+
+.page-content:has(.mypage-grid) {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.mypage-grid {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.mypage-card {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.mypage-card:nth-child(2) {
+  overflow-y: auto;
+}
+
+.mypage-table-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+@media (max-width: 52rem) {
+  .mypage-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .page-content:has(.mypage-grid) {
+    height: calc(100dvh - 15rem);
+    min-height: 0;
+  }
+}

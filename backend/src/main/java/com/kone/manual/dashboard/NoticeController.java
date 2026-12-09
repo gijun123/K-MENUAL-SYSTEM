@@ -3,6 +3,7 @@ package com.kone.manual.dashboard;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -18,6 +19,7 @@ import java.util.List;
 /** 대시보드 공지 목록·본문을 제공하고 관리자 등록·수정을 처리합니다. */
 @RestController
 public class NoticeController {
+    private static final int PAGE_SIZE = 20;
     private final JdbcTemplate jdbc;
 
     public NoticeController(JdbcTemplate jdbc) {
@@ -28,6 +30,20 @@ public class NoticeController {
     public List<NoticeSummary> list() {
         return jdbc.query("SELECT id, title FROM notice ORDER BY created_at DESC, id DESC LIMIT 5",
                 (row, index) -> new NoticeSummary(row.getInt("id"), row.getString("title")));
+    }
+
+    @GetMapping("/api/notices/page")
+    public NoticePage page(@org.springframework.web.bind.annotation.RequestParam(defaultValue = "1") int page) {
+        if (page < 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "페이지는 1 이상이어야 합니다.");
+        long total = jdbc.queryForObject("SELECT COUNT(*) FROM notice", Long.class);
+        int totalPages = (int) ((total + PAGE_SIZE - 1) / PAGE_SIZE);
+        if (totalPages == 0) return new NoticePage(List.of(), 1, 0, 0);
+        int currentPage = Math.min(page, totalPages);
+        List<NoticeSummary> items = jdbc.query("""
+                SELECT id, title FROM notice ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?
+                """, (row, index) -> new NoticeSummary(row.getInt("id"), row.getString("title")),
+                PAGE_SIZE, (long) (currentPage - 1) * PAGE_SIZE);
+        return new NoticePage(items, currentPage, totalPages, total);
     }
 
     @GetMapping("/api/notices/{id}")
@@ -64,6 +80,14 @@ public class NoticeController {
         }
     }
 
+    @DeleteMapping("/api/admin/notices/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable("id") int id) {
+        if (jdbc.update("DELETE FROM notice WHERE id = ?", id) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "공지를 찾을 수 없습니다.");
+        }
+    }
+
     private NoticeWriteRequest validate(NoticeWriteRequest body) {
         String title = body.title() == null ? "" : body.title().strip();
         String content = body.content() == null ? "" : body.content().strip();
@@ -74,6 +98,8 @@ public class NoticeController {
     }
 
     public record NoticeSummary(int id, String title) {}
+
+    public record NoticePage(List<NoticeSummary> items, int page, int totalPages, long total) {}
 
     public record NoticeDetail(int id, String title, String content, LocalDateTime createdAt) {}
 

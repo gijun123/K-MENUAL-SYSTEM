@@ -4,10 +4,12 @@ import com.kone.manual.manuals.ManualDtos.ManualCapabilities;
 import com.kone.manual.manuals.ManualDtos.ManualDetail;
 import com.kone.manual.manuals.ManualDtos.ManualFile;
 import com.kone.manual.manuals.ManualDtos.ManualListItem;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.charset.StandardCharsets;
@@ -36,9 +39,17 @@ public class ManualController {
         return manualService.list(q);
     }
 
+    @GetMapping("/page")
+    public ManualService.ManualPage page(
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "1") int page
+    ) {
+        return manualService.page(q, page);
+    }
+
     @GetMapping("/capabilities")
-    public ManualCapabilities capabilities() {
-        return new ManualCapabilities(manualService.canManage());
+    public ManualCapabilities capabilities(HttpServletRequest request) {
+        return new ManualCapabilities(request.isUserInRole("ADMIN") && manualService.canManage());
     }
 
     @GetMapping("/{manualId}")
@@ -55,6 +66,8 @@ public class ManualController {
         String fileName = manualService.getVersionFileName(manualId, versionId);
 
         HttpHeaders headers = new HttpHeaders();
+        // 인증된 PDF를 같은 출처의 상세 화면에서 열 수 있도록 합니다.
+        headers.set("X-Frame-Options", "SAMEORIGIN");
         headers.setContentType(MediaType.APPLICATION_PDF);
         headers.setContentDisposition(ContentDisposition.inline()
                 .filename(fileName, StandardCharsets.UTF_8)
@@ -86,5 +99,20 @@ public class ManualController {
     public ResponseEntity<Void> delete(@PathVariable int manualId) {
         manualService.deleteManual(manualId);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{manualId}/versions/merge")
+    public ResponseEntity<ProblemDetail> mergeVersion(
+            @PathVariable int manualId,
+            @RequestParam int sourceManualId,
+            @RequestParam int sourceVersionId
+    ) {
+        try {
+            manualService.mergeVersion(manualId, sourceManualId, sourceVersionId);
+            return ResponseEntity.noContent().build();
+        } catch (ResponseStatusException exception) {
+            // 합치기 실패 시 파일 누락과 매뉴얼 누락을 화면에서 구분할 수 있게 합니다.
+            return ResponseEntity.of(exception.getBody()).build();
+        }
     }
 }

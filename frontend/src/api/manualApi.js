@@ -3,7 +3,7 @@ async function request(url, options) {
   const response = await fetch(url, options);
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    throw new Error(body?.message || `요청에 실패했습니다. (${response.status})`);
+    throw new Error(body?.detail || body?.message || `요청에 실패했습니다. (${response.status})`);
   }
   if (response.status === 204) return null;
   return response.json();
@@ -20,23 +20,39 @@ export function getManuals(query = '') {
   return request(`/api/manuals${suffix}`);
 }
 
+export function getManualPage(query = '', page = 1) {
+  const search = new URLSearchParams({ page: String(page) });
+  if (query.trim()) search.set('q', query.trim());
+  return request(`/api/manuals/page?${search.toString()}`);
+}
+
 export function getManual(manualId) {
   return request(`/api/manuals/${manualId}`);
+}
+
+async function writeManual(url, method, body) {
+  const csrf = await request('/api/auth/csrf');
+  return request(url, { method, body, headers: { [csrf.headerName]: csrf.token } });
 }
 
 export function createManual(title, file) {
   const formData = new FormData();
   formData.append('title', title);
   formData.append('file', file);
-  return request('/api/manuals', { method: 'POST', body: formData });
+  return writeManual('/api/manuals', 'POST', formData);
 }
 
 export function addManualVersion(manualId, file) {
   const formData = new FormData();
   formData.append('file', file);
-  return request(`/api/manuals/${manualId}/versions`, { method: 'POST', body: formData });
+  return writeManual(`/api/manuals/${manualId}/versions`, 'POST', formData);
 }
 
 export function deleteManual(manualId) {
-  return request(`/api/manuals/${manualId}`, { method: 'DELETE' });
+  return writeManual(`/api/manuals/${manualId}`, 'DELETE');
+}
+
+export function mergeManualVersion(manualId, source) {
+  const query = new URLSearchParams({ sourceManualId: source.id, sourceVersionId: source.latestVersionId });
+  return writeManual(`/api/manuals/${manualId}/versions/merge?${query}`, 'POST');
 }

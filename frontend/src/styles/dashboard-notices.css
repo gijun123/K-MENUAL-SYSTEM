@@ -1,0 +1,105 @@
+/** 대시보드 공지 목록 모달과 헤더 액션을 관리합니다. */
+.notice-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.notice-header-actions .dashboard-panel-more {
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.notice-list-dialog {
+  width: min(38rem, calc(100vw - 2rem));
+  min-width: 0;
+  max-height: min(42rem, calc(100dvh - 2rem));
+  overflow-x: hidden;
+  padding: 1rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+}
+
+.notice-list-dialog::backdrop {
+  background: rgb(34 37 42 / 42%);
+}
+
+.notice-list-dialog > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.notice-list-dialog h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.notice-modal-list {
+  display: grid;
+  max-height: min(27rem, 55dvh);
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notice-modal-list li {
+  min-width: 0;
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.notice-modal-list button {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--ui-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.notice-modal-list button:hover,
+.notice-modal-list button:focus-visible {
+  background: var(--ui-background);
+  color: var(--ui-accent);
+}
+
+.notice-modal-list button span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notice-modal-list button small {
+  flex: 0 0 auto;
+}
+
+.notice-modal-list small,
+.notice-pagination {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.notice-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}

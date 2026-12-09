@@ -1,21 +1,39 @@
 /** 신규 매뉴얼 등록과 기존 매뉴얼 파일 변경 모달입니다. */
 import { useEffect, useRef, useState } from 'react';
-import { addManualVersion, createManual } from '../api/manualApi.js';
+import { addManualVersion, createManual, getManuals } from '../api/manualApi.js';
 
 export default function ManualUploadDialog({ mode, manual, onClose, onComplete }) {
   const dialogRef = useRef(null);
   const [title, setTitle] = useState('');
   const [fileName, setFileName] = useState('');
+  const [matchingManuals, setMatchingManuals] = useState([]);
+  const [registrationTarget, setRegistrationTarget] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const addsVersion = mode === 'version' || (registrationTarget !== '' && registrationTarget !== 'new');
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (dialog && !dialog.open) dialog.showModal();
     setTitle('');
     setFileName('');
+    setMatchingManuals([]);
+    setRegistrationTarget('');
     setError('');
   }, [mode, manual?.id]);
+
+  function handleFileChange(event) {
+    const nextFileName = event.target.files?.[0]?.name ?? '';
+    setFileName(nextFileName);
+    setMatchingManuals([]);
+    setRegistrationTarget('');
+
+    // 파일을 다시 골라도 사용자가 직접 편집한 제목은 보존합니다.
+    const previousTitle = fileName.replace(/\.pdf$/i, '').trim().slice(0, 200);
+    if (mode === 'create' && (!title.trim() || title === previousTitle)) {
+      setTitle(nextFileName.replace(/\.pdf$/i, '').trim().slice(0, 200));
+    }
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -29,12 +47,26 @@ export default function ManualUploadDialog({ mode, manual, onClose, onComplete }
     setIsSubmitting(true);
     setError('');
     try {
-      if (mode === 'create') {
-        await createManual(title, file);
-      } else {
-        await addManualVersion(manual.id, file);
+      if (mode === 'create' && matchingManuals.length === 0) {
+        // 최신 파일명이 일치하면 저장 전에 개정할 매뉴얼을 선택하게 합니다.
+        const normalizedFileName = file.name.trim().toLowerCase();
+        const manuals = await getManuals(file.name);
+        const matches = manuals.filter((item) => item.latestFileName?.toLowerCase() === normalizedFileName);
+        if (matches.length > 0) {
+          setMatchingManuals(matches);
+          return;
+        }
       }
-      onComplete();
+
+      const versionTarget = mode === 'version'
+        ? manual.id
+        : matchingManuals.find((item) => String(item.id) === registrationTarget)?.id;
+      if (versionTarget != null) {
+        await addManualVersion(versionTarget, file);
+      } else {
+        await createManual(title, file);
+      }
+      onComplete(versionTarget != null);
       dialogRef.current?.close();
     } catch (requestError) {
       setError(requestError.message);
@@ -64,6 +96,7 @@ export default function ManualUploadDialog({ mode, manual, onClose, onComplete }
               onChange={(event) => setTitle(event.target.value)}
               maxLength={200}
               required
+              disabled={isSubmitting}
             />
           </label>
         )}
@@ -75,10 +108,30 @@ export default function ManualUploadDialog({ mode, manual, onClose, onComplete }
             type="file"
             accept="application/pdf,.pdf"
             required
-            onChange={(event) => setFileName(event.target.files?.[0]?.name ?? '')}
+            disabled={isSubmitting}
+            onChange={handleFileChange}
           />
         </label>
         {fileName && <p>선택한 파일: {fileName}</p>}
+        {matchingManuals.length > 0 && (
+          <label>
+            {fileName}와 같은 이름의 PDF가 있습니다. 새 버전으로 추가할 매뉴얼을 선택하세요.
+            <select
+              value={registrationTarget}
+              onChange={(event) => setRegistrationTarget(event.target.value)}
+              required
+              disabled={isSubmitting}
+            >
+              <option value="">등록 방법 선택</option>
+              {matchingManuals.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {`${item.title} (V${item.latestVersionNumber}, #${item.id})`}
+                </option>
+              ))}
+              <option value="new">별도 매뉴얼로 등록</option>
+            </select>
+          </label>
+        )}
         {error && <p role="alert">{error}</p>}
 
         <div className="dialog-actions">
@@ -86,7 +139,7 @@ export default function ManualUploadDialog({ mode, manual, onClose, onComplete }
             취소
           </button>
           <button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? '업로드 중…' : mode === 'create' ? '등록' : '새 버전 등록'}
+            {isSubmitting ? '처리 중…' : addsVersion ? '새 버전 등록' : '등록'}
           </button>
         </div>
       </form>

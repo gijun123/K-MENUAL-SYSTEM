@@ -10,7 +10,6 @@ function formatDate(value) {
 export default function ManualDetailPage({ manualId, username }) {
   const [manual, setManual] = useState(null);
   const [selectedVersionId, setSelectedVersionId] = useState(null);
-  const [showAllVersions, setShowAllVersions] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -19,7 +18,10 @@ export default function ManualDetailPage({ manualId, username }) {
       .then((data) => {
         if (!isCurrent) return;
         setManual(data);
-        setSelectedVersionId(data.versions[0]?.id ?? null);
+        // 검색 목록에서 지정한 버전이 이 매뉴얼에 속하는 경우 먼저 표시합니다.
+        const requestedId = Number(new URLSearchParams(window.location.search).get('version'));
+        const requestedVersion = data.versions.find((version) => version.id === requestedId);
+        setSelectedVersionId(requestedVersion?.id ?? data.versions[0]?.id ?? null);
         if (data.versions.length) rememberManual(username, data.id);
       })
       .catch((requestError) => {
@@ -33,7 +35,7 @@ export default function ManualDetailPage({ manualId, username }) {
   if (error) {
     return (
       <section className="page-content">
-        <a href="/manuals">매뉴얼 목록</a>
+        <a className="manual-back-link" href="/manuals">← 매뉴얼 목록</a>
         <p role="alert">{error}</p>
       </section>
     );
@@ -41,59 +43,49 @@ export default function ManualDetailPage({ manualId, username }) {
   if (!manual) return <section className="page-content"><p>매뉴얼을 불러오는 중입니다.</p></section>;
 
   const selectedVersion = manual.versions.find((version) => version.id === selectedVersionId);
-  const visibleVersions = showAllVersions ? manual.versions : manual.versions.slice(0, 3);
+  const pdfUrl = selectedVersion
+    ? `/api/manuals/${manual.id}/versions/${selectedVersion.id}/file`
+    : null;
 
   return (
-    <section className="page-content">
-      <header className="page-header manual-detail-header">
-        <div>
-          <a href="/manuals">매뉴얼 목록</a>
+    <section className="page-content manual-detail-page">
+      <a className="manual-back-link" href="/manuals">← 매뉴얼 목록</a>
+      <header className="dashboard-panel manual-detail-toolbar">
+        <div className="manual-detail-heading">
           <h1>{manual.title}</h1>
-          <p>최초 등록일: {formatDate(manual.registeredAt)}</p>
+          <p>최초 등록일 {formatDate(manual.registeredAt)}</p>
         </div>
-      </header>
-      <hr className="separator" />
-
-      <div className="manual-detail-layout">
-        <section className="manual-pdf-section" aria-label="매뉴얼 PDF">
-          <h2>{selectedVersion?.originalFileName ?? '등록된 PDF가 없습니다.'}</h2>
-          {selectedVersion && (
-            <iframe
-              className="manual-pdf-viewer"
-              src={`/api/manuals/${manual.id}/versions/${selectedVersion.id}/file`}
-              title={`${manual.title} PDF`}
-            />
-          )}
-        </section>
-
-        <aside className="manual-version-sidebar" aria-labelledby="version-history-heading">
-          <h2 id="version-history-heading">버전 기록</h2>
-          {manual.versions.length === 0 ? (
-            <p>등록된 버전이 없습니다.</p>
-          ) : (
-            <>
-              <ol>
-                {visibleVersions.map((version) => (
-                  <li key={version.id}>
-                    <button
-                      type="button"
-                      aria-pressed={selectedVersionId === version.id}
-                      onClick={() => setSelectedVersionId(version.id)}
-                    >
-                      {formatDate(version.registeredAt)} | {version.originalFileName}
-                    </button>
-                  </li>
+        {pdfUrl && (
+          <div className="manual-detail-actions">
+            <label>
+              <span>버전</span>
+              <select
+                value={selectedVersionId}
+                title={selectedVersion.originalFileName}
+                onChange={(event) => setSelectedVersionId(Number(event.target.value))}
+              >
+                {manual.versions.map((version) => (
+                  <option key={version.id} value={version.id}>
+                    {`V${version.versionNumber}`}
+                  </option>
                 ))}
-              </ol>
-              {manual.versions.length > 3 && (
-                <button type="button" onClick={() => setShowAllVersions((value) => !value)}>
-                  {showAllVersions ? '접기' : '더 보기'}
-                </button>
-              )}
-            </>
-          )}
-        </aside>
-      </div>
+              </select>
+            </label>
+            <a className="manual-open-link" href={pdfUrl} target="_blank" rel="noopener noreferrer">
+              새 탭 <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+        )}
+      </header>
+      <section className="manual-document" aria-label="매뉴얼 PDF">
+        {pdfUrl ? (
+          <iframe
+            className="manual-pdf-viewer"
+            src={`${pdfUrl}#view=FitH&navpanes=0`}
+            title={selectedVersion.originalFileName}
+          />
+        ) : <p>등록된 PDF가 없습니다.</p>}
+      </section>
     </section>
   );
 }

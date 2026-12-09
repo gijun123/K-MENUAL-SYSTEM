@@ -27,6 +27,7 @@ import java.util.Objects;
 /** 매뉴얼 메타데이터와 PDF 파일의 조회·등록·개정을 처리합니다. */
 @Service
 public class ManualService {
+    private static final int PAGE_SIZE = 20;
     private static final String PDF_CONTENT_TYPE = "application/pdf";
     private static final byte[] PDF_HEADER = "%PDF-".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
 
@@ -78,6 +79,41 @@ public class ManualService {
                 resultSet.getString("latest_file_name")
         ), normalizedQuery, searchPattern, searchPattern);
     }
+
+    public ManualPage page(String query, int requestedPage) {
+        if (requestedPage < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "페이지는 1 이상이어야 합니다.");
+        }
+        String normalizedQuery = query == null ? "" : query.trim();
+        String pattern = "%" + normalizedQuery + "%";
+        String where = "FROM manuals m LEFT JOIN manual_versions v "
+                + "ON v.manual_id = m.id AND v.storage_key IS NOT NULL "
+                + "AND v.version_number = (SELECT MAX(v2.version_number) FROM manual_versions v2 "
+                + "WHERE v2.manual_id = m.id AND v2.storage_key IS NOT NULL) "
+                + "WHERE m.deleted_at IS NULL AND (? = '' OR CAST(m.id AS CHAR) LIKE ? "
+                + "OR m.title LIKE ? OR COALESCE(v.original_file_name, '') LIKE ? "
+                + "OR DATE_FORMAT(m.created_at, '%Y-%m-%d') LIKE ?)";
+        long total = Objects.requireNonNullElse(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) " + where, Long.class, normalizedQuery, pattern, pattern, pattern, pattern), 0L);
+        int totalPages = (int) ((total + PAGE_SIZE - 1) / PAGE_SIZE);
+        if (totalPages == 0) return new ManualPage(List.of(), 1, 0, 0);
+
+        int currentPage = Math.min(requestedPage, totalPages);
+        long offset = (long) (currentPage - 1) * PAGE_SIZE;
+        String select = "SELECT m.id, m.title, m.created_at, v.id AS latest_version_id, "
+                + "v.version_number AS latest_version_number, v.original_file_name AS latest_file_name "
+                + where + " ORDER BY m.created_at DESC, m.id DESC LIMIT ? OFFSET ?";
+        List<ManualListItem> items = jdbcTemplate.query(select, (resultSet, rowNumber) -> new ManualListItem(
+                resultSet.getInt("id"), resultSet.getString("title"),
+                toLocalDateTime(resultSet.getTimestamp("created_at")),
+                toInteger(resultSet.getObject("latest_version_id")),
+                toInteger(resultSet.getObject("latest_version_number")),
+                resultSet.getString("latest_file_name")
+        ), normalizedQuery, pattern, pattern, pattern, pattern, PAGE_SIZE, offset);
+        return new ManualPage(items, currentPage, totalPages, total);
+    }
+
+    public record ManualPage(List<ManualListItem> items, int page, int totalPages, long total) {}
 
     public ManualDetail getManual(int manualId) {
         List<ManualDetail> manuals = jdbcTemplate.query("""
@@ -168,14 +204,9 @@ public class ManualService {
     @Transactional
     public ManualDetail addVersion(int manualId, MultipartFile file) {
         ensureWritesEnabled();
-        ensureManualExists(manualId);
+        lockActiveManual(manualId);
         String originalFileName = validatePdf(file);
-        Integer latestVersionNumber = jdbcTemplate.queryForObject("""
-                SELECT COALESCE(MAX(version_number), 0)
-                FROM manual_versions
-                WHERE manual_id = ?
-                """, Integer.class, manualId);
-        int nextVersionNumber = Objects.requireNonNullElse(latestVersionNumber, 0) + 1;
+        int nextVersionNumber = nextVersionNumber(manualId);
         String storageKey = storeFile(manualId, nextVersionNumber, file);
 
         try {
@@ -191,6 +222,33 @@ public class ManualService {
         }
 
         return getManual(manualId);
+    }
+
+    @Transactional
+    public void mergeVersion(int manualId, int sourceManualId, int sourceVersionId) {
+        ensureWritesEnabled();
+        if (manualId == sourceManualId) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "다른 매뉴얼을 선택하세요.");
+        }
+
+        // 두 매뉴얼을 같은 순서로 잠가 동시 개정과 중복 합치기를 막습니다.
+        lockActiveManual(Math.min(manualId, sourceManualId));
+        lockActiveManual(Math.max(manualId, sourceManualId));
+        ManualDetail source = getManual(sourceManualId);
+        if (source.versions().isEmpty() || source.versions().getFirst().id() != sourceVersionId) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "원본의 최신 버전이 바뀌었습니다. 다시 검색해 주세요.");
+        }
+        getVersionFile(sourceManualId, sourceVersionId);
+
+        // 원본 버전과 저장 키를 보존해 기존 PDF 참조를 계속 사용할 수 있게 합니다.
+        jdbcTemplate.update("""
+                INSERT INTO manual_versions
+                    (manual_id, version_number, original_file_name, storage_key, file_size_bytes, content_type)
+                SELECT ?, ?, original_file_name, storage_key, file_size_bytes, content_type
+                FROM manual_versions
+                WHERE id = ? AND manual_id = ?
+                """, manualId, nextVersionNumber(manualId), sourceVersionId, sourceManualId);
+        deleteManual(sourceManualId);
     }
 
     @Transactional
@@ -226,15 +284,25 @@ public class ManualService {
         return generatedId.intValue();
     }
 
-    private void ensureManualExists(int manualId) {
-        Integer exists = jdbcTemplate.queryForObject("""
-                SELECT COUNT(*)
+    private void lockActiveManual(int manualId) {
+        List<Integer> ids = jdbcTemplate.queryForList("""
+                SELECT id
                 FROM manuals
                 WHERE id = ? AND deleted_at IS NULL
+                FOR UPDATE
                 """, Integer.class, manualId);
-        if (exists == null || exists == 0) {
+        if (ids.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "매뉴얼을 찾을 수 없습니다.");
         }
+    }
+
+    private int nextVersionNumber(int manualId) {
+        Integer latestVersionNumber = jdbcTemplate.queryForObject("""
+                SELECT COALESCE(MAX(version_number), 0)
+                FROM manual_versions
+                WHERE manual_id = ?
+                """, Integer.class, manualId);
+        return Objects.requireNonNullElse(latestVersionNumber, 0) + 1;
     }
 
     private void ensureWritesEnabled() {

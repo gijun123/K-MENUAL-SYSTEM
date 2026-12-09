@@ -1,5 +1,5 @@
 /** 담당: 권기준 — 상담 목록과 작성·상세·수정 화면을 제공합니다. */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   addConsultationOption,
   createConsultation,
@@ -375,7 +375,7 @@ export default function ConsultationsPage({ username = '' }) {
     return () => { active = false; };
   }, [submittedQuery, page, reloadKey]);
 
-  async function openDetail(id) {
+  const openDetail = useCallback(async (id) => {
     setError('');
     try {
       const consultation = await getConsultation(id);
@@ -383,7 +383,13 @@ export default function ConsultationsPage({ username = '' }) {
     } catch (requestError) {
       setError(requestError.message);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    // 대시보드에서 선택한 상담을 기존 상세 모달로 엽니다.
+    const id = Number(new URLSearchParams(window.location.search).get('id'));
+    if (Number.isSafeInteger(id) && id > 0) openDetail(id);
+  }, [openDetail]);
 
   async function openEdit(consultation) {
     try {

@@ -3,6 +3,7 @@ package com.kone.manual.config;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -22,9 +23,19 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JdbcTemplate jdbc) {
         http
                 .csrf(Customizer.withDefaults())
+                .headers(headers -> headers
+                        .frameOptions(frame -> frame.deny())
+                        .addHeaderWriter((request, response) -> {
+                            if (request.getRequestURI().matches("/api/manuals/\\d+/versions/\\d+/file")) {
+                                response.setHeader("X-Frame-Options", "SAMEORIGIN");
+                            }
+                        }))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/api/auth/csrf", "/api/auth/login").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/manuals", "/api/manuals/*/versions",
+                                "/api/manuals/*/versions/merge").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/manuals/*").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())
                 .formLogin(form -> form

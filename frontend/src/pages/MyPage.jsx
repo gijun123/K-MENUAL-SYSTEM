@@ -71,13 +71,10 @@ export default function MyPage({ user, csrf }) {
       <header className="page-header">
         <div>
           <h1>마이페이지</h1>
-          <p>{user?.name ?? user?.username}님의 계정과 상담 이력을 관리합니다.</p>
         </div>
       </header>
-      <hr className="separator" />
-
       <div className="mypage-grid">
-        <section className="mypage-card" aria-labelledby="my-consultations-heading">
+        <section className="dashboard-panel mypage-card" aria-labelledby="my-consultations-heading">
           <h2 id="my-consultations-heading">내가 등록한 상담 이력</h2>
           {isLoading ? (
             <p role="status">상담 이력을 불러오는 중입니다.</p>
@@ -89,19 +86,31 @@ export default function MyPage({ user, csrf }) {
           ) : !consultationPage?.items.length ? (
             <p>등록한 상담 이력이 없습니다.</p>
           ) : (
-            <div className="table-scroll">
-              <table className="account-table">
+            <div className="table-scroll mypage-table-scroll" role="region" aria-label="내 상담 이력 표" tabIndex={0}>
+              <table className="account-table mypage-consultation-table">
                 <thead>
                   <tr>
                     <th scope="col">번호</th>
-                    <th scope="col">상담 제목</th>
+                    <th scope="col">학교명</th>
+                    <th scope="col">문의 유형</th>
+                    <th scope="col">문의 내용</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {consultationPage.items.map((consultation) => (
-                    <tr key={consultation.id}>
-                      <td>{consultation.id}</td>
-                      <td>{consultation.title}</td>
+                  {consultationPage.items.map(({ id, schoolName, inquiryType, inquiryContentExcerpt }) => (
+                    <tr key={id}>
+                      <td data-label="번호">{id}</td>
+                      <td data-label="학교명" title={schoolName || '학교명 없음'}>
+                        <a className="mypage-consultation-link" href={`/consultations?id=${id}`} title={schoolName || '학교명 없음'}>
+                          <span>{schoolName || '학교명 없음'}</span>
+                        </a>
+                      </td>
+                      <td data-label="문의 유형" title={inquiryType || '문의 유형 없음'}>
+                        <span className="mypage-consultation-type">{inquiryType || '—'}</span>
+                      </td>
+                      <td data-label="문의 내용" title={inquiryContentExcerpt || '문의 내용 없음'}>
+                        <span className="mypage-consultation-content">{inquiryContentExcerpt || '—'}</span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -119,7 +128,7 @@ export default function MyPage({ user, csrf }) {
           )}
         </section>
 
-        <section className="mypage-card" aria-labelledby="password-change-heading">
+        <section className="dashboard-panel mypage-card" aria-labelledby="password-change-heading">
           <h2 id="password-change-heading">비밀번호 변경</h2>
           <form className="password-form" onSubmit={handlePasswordChange}>
             <label>

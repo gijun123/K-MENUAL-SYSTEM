@@ -19,15 +19,19 @@ import java.util.Objects;
 @RestController
 @RequestMapping("/api/consultations")
 public class MyConsultationsController {
-    private static final int PAGE_SIZE = 10;
+    private static final int PAGE_SIZE = 20;
     private static final String OWN_CONSULTATIONS = """
             FROM consultations c
             JOIN users u ON u.id = c.author_id
             WHERE u.username = ?
             """;
-    private static final String SUMMARY_QUERY = "SELECT c.id, c.title " + OWN_CONSULTATIONS + "ORDER BY c.id DESC";
+    private static final String SUMMARY_QUERY = "SELECT c.id, c.title, c.school_name, c.inquiry_type, "
+            + "LEFT(c.inquiry_content, 120) AS inquiry_content_excerpt "
+            + OWN_CONSULTATIONS + "ORDER BY c.id DESC";
     private static final RowMapper<ConsultationSummary> SUMMARY_MAPPER =
-            (row, index) -> new ConsultationSummary(row.getInt("id"), row.getString("title"));
+            (row, index) -> new ConsultationSummary(row.getInt("id"), row.getString("title"),
+                    row.getString("school_name"), row.getString("inquiry_type"),
+                    row.getString("inquiry_content_excerpt"));
 
     private final JdbcTemplate jdbcTemplate;
 
@@ -62,7 +66,8 @@ public class MyConsultationsController {
         return new ConsultationPage(items, currentPage, totalPages, total);
     }
 
-    public record ConsultationSummary(int id, String title) {
+    public record ConsultationSummary(int id, String title, String schoolName, String inquiryType,
+                                      String inquiryContentExcerpt) {
     }
 
     public record ConsultationPage(List<ConsultationSummary> items, int page, int totalPages, long total) {
