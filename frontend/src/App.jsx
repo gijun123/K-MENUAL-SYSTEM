@@ -269,6 +269,9 @@ export default function App() {
     if (pathname === '/mypage') {
         pageContent = <MyPage user={sidebarUser} csrf={csrf} />;
     }
+    if (pathname === '/admin') {
+        pageContent = <AdminPage username={user.username} csrf={csrf} />;
+    }
 
     return (
         <AppLayout
