@@ -4,7 +4,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -34,17 +33,11 @@ public class AuthController {
 
     @GetMapping("/me")
     public AuthUserResponse currentUser(@AuthenticationPrincipal UserDetails userDetails) {
-        String role = userDetails.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .filter(authority -> authority != null && authority.startsWith("ROLE_"))
-                .map(authority -> authority.substring("ROLE_".length()))
-                .findFirst()
-                .orElse("USER");
-        String activityStatus = jdbcTemplate.queryForObject(
-                "SELECT activity_status FROM users WHERE username = ?",
-                String.class,
+        return jdbcTemplate.queryForObject(
+                "SELECT role, activity_status, display_name FROM users WHERE username = ?",
+                (row, index) -> new AuthUserResponse(userDetails.getUsername(), row.getString("role"),
+                        row.getString("activity_status"), row.getString("display_name")),
                 userDetails.getUsername());
-        return new AuthUserResponse(userDetails.getUsername(), role, activityStatus);
     }
 
     @PutMapping("/password")
@@ -73,7 +66,7 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 
-    public record AuthUserResponse(String username, String role, String activityStatus) {
+    public record AuthUserResponse(String username, String role, String activityStatus, String name) {
     }
 
     public record PasswordChangeRequest(String currentPassword, String newPassword) {

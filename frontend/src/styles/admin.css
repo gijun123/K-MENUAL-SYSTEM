@@ -1,0 +1,80 @@
+/* 관리자 페이지의 사용자 목록 높이와 권한 토글을 구성합니다. */
+.admin-users-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.625rem;
+}
+
+.page-section .admin-users-heading h2 {
+  margin: 0;
+}
+
+.admin-users-heading span,
+.admin-users-table .admin-users-empty {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-small);
+}
+
+.admin-users-list {
+  /* 계정이 적어도 화면 높이에 맞춰 목록 공간을 확보합니다. */
+  min-height: clamp(18rem, calc(100svh - 19rem), 42rem);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+}
+
+.admin-users-table {
+  table-layout: fixed;
+}
+
+.admin-users-table :is(th, td) {
+  overflow-wrap: anywhere;
+}
+
+.account-table.admin-users-table :is(th, td):first-child {
+  width: auto;
+}
+
+.admin-users-table :is(th, td):last-child:not([colspan]) {
+  width: 7.25rem;
+  text-align: center;
+}
+
+.account-table.admin-users-table td {
+  padding-block: 0.35rem;
+}
+
+.admin-users-table tbody tr:last-child td:not([colspan]) {
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.admin-users-table .admin-users-empty {
+  padding: 2rem 0.625rem;
+  text-align: center;
+}
+
+.admin-users-error {
+  padding: 0.75rem;
+}
+
+.admin-role-toggle {
+  min-width: 4.5rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid #8793a3;
+  border-radius: 999px;
+  background: #f3f5f7;
+  color: #293648;
+  cursor: pointer;
+}
+
+.admin-role-toggle[aria-checked="true"] {
+  border-color: #2355a2;
+  background: #2355a2;
+  color: white;
+}
+
+.admin-role-toggle:disabled {
+  opacity: 0.7;
+  cursor: default;
+}

@@ -5,11 +5,15 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 
 /** 서버 세션 기반 로그인과 역할별 API 접근 정책을 설정합니다. */
 @Configuration
@@ -21,6 +25,17 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JdbcTemplate jdbc) {
+        // 로그인 세션이 유지되는 동안에도 관리자 요청마다 현재 DB 권한을 확인합니다.
+        AuthorizationManager<RequestAuthorizationContext> administrator = (authentication, context) -> {
+            var user = authentication.get();
+            if (user == null || !(user.getPrincipal() instanceof UserDetails)) {
+                return new AuthorizationDecision(false);
+            }
+            Integer count = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM users WHERE username = ? AND role = 'ADMIN' AND is_active = TRUE",
+                    Integer.class, user.getName());
+            return new AuthorizationDecision(count != null && count > 0);
+        };
         http
                 .csrf(Customizer.withDefaults())
                 .headers(headers -> headers
@@ -32,10 +47,10 @@ public class SecurityConfig {
                         }))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/api/auth/csrf", "/api/auth/login").permitAll()
-                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/**").access(administrator)
                         .requestMatchers(HttpMethod.POST, "/api/manuals", "/api/manuals/*/versions",
-                                "/api/manuals/*/versions/merge").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/manuals/*").hasRole("ADMIN")
+                                "/api/manuals/*/versions/merge").access(administrator)
+                        .requestMatchers(HttpMethod.DELETE, "/api/manuals/*").access(administrator)
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())
                 .formLogin(form -> form
