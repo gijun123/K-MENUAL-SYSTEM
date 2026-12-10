@@ -2,8 +2,8 @@
 spring:
   servlet:
     multipart:
-      max-file-size: ${MANUAL_MAX_FILE_SIZE:20MB}
-      max-request-size: ${MANUAL_MAX_FILE_SIZE:20MB}
+      max-file-size: ${MANUAL_MAX_FILE_SIZE:30MB}
+      max-request-size: ${MANUAL_MAX_REQUEST_SIZE:32MB}
   datasource:
     url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3307}/${MYSQL_DATABASE:kmanual_dev}
     username: ${MYSQL_USER:kmanual_app}
@@ -21,7 +21,7 @@ kmanual:
   manuals:
     storage-directory: ${MANUAL_STORAGE_DIRECTORY:local-data}
     write-enabled: ${MANUAL_WRITE_ENABLED:false}
-    max-file-size-bytes: ${MANUAL_MAX_FILE_SIZE_BYTES:20971520}
+    max-file-size-bytes: ${MANUAL_MAX_FILE_SIZE_BYTES:31457280}
 
 # 최초 관리자 초기화 설정
 app:

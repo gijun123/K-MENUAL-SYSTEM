@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { addManualVersion, createManual, getManuals } from '../api/manualApi.js';
 
+const MAX_PDF_FILE_SIZE_BYTES = 30 * 1024 * 1024;
+
 export default function ManualUploadDialog({ mode, manual, onClose, onComplete }) {
   const dialogRef = useRef(null);
   const [title, setTitle] = useState('');
@@ -41,6 +43,10 @@ export default function ManualUploadDialog({ mode, manual, onClose, onComplete }
     const file = formData.get('file');
     if (!(file instanceof File) || file.size === 0) {
       setError('PDF 파일을 선택하세요.');
+      return;
+    }
+    if (file.size > MAX_PDF_FILE_SIZE_BYTES) {
+      setError('PDF 용량이 제한을 초과했습니다. 30MB 이하 파일을 선택해 주세요.');
       return;
     }
 

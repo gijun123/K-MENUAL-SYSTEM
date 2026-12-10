@@ -42,4 +42,23 @@ public final class ManualDtos {
 
     public record ManualCapabilities(boolean canManage) {
     }
+
+    public record ManualPageSearchResult(
+            int manualId,
+            String title,
+            int versionId,
+            int versionNumber,
+            int pageNumber,
+            int relevancePercent,
+            String excerpt
+    ) {
+    }
+
+    public record ManualSearchPage(
+            List<ManualPageSearchResult> items,
+            int page,
+            int totalPages,
+            long total
+    ) {
+    }
 }
