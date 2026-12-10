@@ -43,6 +43,7 @@ export default function ManualDetailPage({ manualId, username }) {
   if (!manual) return <section className="page-content"><p>매뉴얼을 불러오는 중입니다.</p></section>;
 
   const selectedVersion = manual.versions.find((version) => version.id === selectedVersionId);
+  const requestedPage = Math.max(1, Number(new URLSearchParams(window.location.search).get('page')) || 1);
   const pdfUrl = selectedVersion
     ? `/api/manuals/${manual.id}/versions/${selectedVersion.id}/file`
     : null;
@@ -81,7 +82,7 @@ export default function ManualDetailPage({ manualId, username }) {
         {pdfUrl ? (
           <iframe
             className="manual-pdf-viewer"
-            src={`${pdfUrl}#view=FitH&navpanes=0`}
+            src={`${pdfUrl}#page=${requestedPage}&view=FitH&navpanes=0`}
             title={selectedVersion.originalFileName}
           />
         ) : <p>등록된 PDF가 없습니다.</p>}

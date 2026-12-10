@@ -3,6 +3,9 @@ async function request(url, options) {
   const response = await fetch(url, options);
   if (!response.ok) {
     const body = await response.json().catch(() => null);
+    if (response.status === 413 || /maximum upload size exceeded/i.test(body?.detail || body?.message || '')) {
+      throw new Error('PDF 용량이 제한을 초과했습니다. 30MB 이하 파일을 선택해 주세요.');
+    }
     throw new Error(body?.detail || body?.message || `요청에 실패했습니다. (${response.status})`);
   }
   if (response.status === 204) return null;
@@ -24,6 +27,11 @@ export function getManualPage(query = '', page = 1) {
   const search = new URLSearchParams({ page: String(page) });
   if (query.trim()) search.set('q', query.trim());
   return request(`/api/manuals/page?${search.toString()}`);
+}
+
+export function searchManualPages(query, page = 1) {
+  const search = new URLSearchParams({ q: query.trim(), page: String(page) });
+  return request(`/api/manuals/search?${search.toString()}`);
 }
 
 export function getManual(manualId) {

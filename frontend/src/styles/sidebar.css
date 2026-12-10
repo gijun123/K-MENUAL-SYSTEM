@@ -55,6 +55,8 @@
 
 .sidebar.is-collapsed .sidebar-header {
   justify-content: center;
+  min-height: 3rem;
+  margin-bottom: 0.25rem;
   padding-inline: 0;
 }
 

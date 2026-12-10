@@ -27,23 +27,26 @@ import java.util.Objects;
 /** 매뉴얼 메타데이터와 PDF 파일의 조회·등록·개정을 처리합니다. */
 @Service
 public class ManualService {
-    private static final int PAGE_SIZE = 20;
+    private static final int PAGE_SIZE = 10;
     private static final String PDF_CONTENT_TYPE = "application/pdf";
     private static final byte[] PDF_HEADER = "%PDF-".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
 
     private final JdbcTemplate jdbcTemplate;
     private final ManualFileStorage fileStorage;
+    private final ManualSearchService manualSearchService;
     private final boolean writeEnabled;
     private final long maxFileSizeBytes;
 
     public ManualService(
             JdbcTemplate jdbcTemplate,
             ManualFileStorage fileStorage,
+            ManualSearchService manualSearchService,
             @Value("${kmanual.manuals.write-enabled:false}") boolean writeEnabled,
-            @Value("${kmanual.manuals.max-file-size-bytes:20971520}") long maxFileSizeBytes
+            @Value("${kmanual.manuals.max-file-size-bytes:31457280}") long maxFileSizeBytes
     ) {
         this.jdbcTemplate = jdbcTemplate;
         this.fileStorage = fileStorage;
+        this.manualSearchService = manualSearchService;
         this.writeEnabled = writeEnabled;
         this.maxFileSizeBytes = maxFileSizeBytes;
     }
@@ -188,6 +191,7 @@ public class ManualService {
         String storageKey = storeFile(manualId, 1, file);
 
         try {
+            manualSearchService.indexPdf(storageKey);
             jdbcTemplate.update("""
                     INSERT INTO manual_versions
                         (manual_id, version_number, original_file_name, storage_key, file_size_bytes, content_type)
@@ -210,6 +214,7 @@ public class ManualService {
         String storageKey = storeFile(manualId, nextVersionNumber, file);
 
         try {
+            manualSearchService.indexPdf(storageKey);
             jdbcTemplate.update("""
                     INSERT INTO manual_versions
                         (manual_id, version_number, original_file_name, storage_key, file_size_bytes, content_type)
@@ -325,7 +330,9 @@ public class ManualService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "PDF 파일을 선택하세요.");
         }
         if (file.getSize() > maxFileSizeBytes) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "PDF 파일이 허용 용량을 초과했습니다.");
+            long maxSizeMiB = (maxFileSizeBytes + 1_048_575) / 1_048_576;
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "PDF 파일은 최대 %dMB까지 등록할 수 있습니다.".formatted(maxSizeMiB));
         }
 
         String originalFileName = normalizeFileName(file.getOriginalFilename());

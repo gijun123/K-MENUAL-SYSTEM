@@ -4,6 +4,7 @@ import com.kone.manual.manuals.ManualDtos.ManualCapabilities;
 import com.kone.manual.manuals.ManualDtos.ManualDetail;
 import com.kone.manual.manuals.ManualDtos.ManualFile;
 import com.kone.manual.manuals.ManualDtos.ManualListItem;
+import com.kone.manual.manuals.ManualDtos.ManualSearchPage;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
@@ -29,9 +30,11 @@ import java.util.List;
 @RequestMapping("/api/manuals")
 public class ManualController {
     private final ManualService manualService;
+    private final ManualSearchService manualSearchService;
 
-    public ManualController(ManualService manualService) {
+    public ManualController(ManualService manualService, ManualSearchService manualSearchService) {
         this.manualService = manualService;
+        this.manualSearchService = manualSearchService;
     }
 
     @GetMapping
@@ -45,6 +48,14 @@ public class ManualController {
             @RequestParam(defaultValue = "1") int page
     ) {
         return manualService.page(q, page);
+    }
+
+    @GetMapping("/search")
+    public ManualSearchPage search(
+            @RequestParam String q,
+            @RequestParam(defaultValue = "1") int page
+    ) {
+        return manualSearchService.search(q, page);
     }
 
     @GetMapping("/capabilities")
