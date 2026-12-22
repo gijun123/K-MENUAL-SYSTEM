@@ -11,10 +11,11 @@ async function request(path, options = {}) {
   return response.status === 204 ? null : response.json();
 }
 
-async function writeJson(path, method, body) {
-  const csrf = await request('/api/auth/csrf');
+async function writeJson(path, method, body, signal) {
+  const csrf = await request('/api/auth/csrf', { signal });
   return request(path, {
     method,
+    signal,
     headers: { 'Content-Type': 'application/json', [csrf.headerName]: csrf.token },
     body: JSON.stringify(body),
   });
@@ -44,4 +45,24 @@ export function updateConsultation(id, body) {
 
 export function addConsultationOption(type, name) {
   return writeJson('/api/consultations/options', 'POST', { type, name });
+}
+
+export function searchRecommendations(query, signal, consultationPage) {
+  return writeJson('/api/recommendations/search', 'POST', { query, consultationPage }, signal);
+}
+
+export function rateRecommendation(targetType, targetId, feedback) {
+  const target = { targetType, targetId };
+  return feedback
+    ? writeJson('/api/recommendations/feedback', 'PUT', { ...target, feedback })
+    : writeJson('/api/recommendations/feedback', 'DELETE', target);
+}
+
+// 추천 링크에서 상세 조회가 성공한 경우에만 기록하고 새로고침 시 중복 집계를 막습니다.
+export async function recordRecommendedDetail(targetType, targetId) {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get('from') !== 'recommendation') return;
+  url.searchParams.delete('from');
+  window.history.replaceState(window.history.state, '', url);
+  await writeJson('/api/recommendations/views', 'POST', { targetType, targetId });
 }

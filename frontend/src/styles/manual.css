@@ -57,6 +57,11 @@
   grid-template-rows: auto auto minmax(0, 1fr);
 }
 
+/* 추천 모드에서 추천 결과만 스크롤해 검색 입력란을 유지합니다. */
+.manual-list-page.has-recommendation-results {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
 .manual-toast {
   position: fixed;
   z-index: 20;
@@ -741,6 +746,12 @@
   .manual-list-page {
     height: calc(100dvh - 15rem);
     min-height: 14rem;
+  }
+
+  .manual-list-page.has-recommendation-results {
+    height: auto;
+    grid-template-rows: auto auto auto;
+    overflow: visible;
   }
 
   .manual-table-scroll {

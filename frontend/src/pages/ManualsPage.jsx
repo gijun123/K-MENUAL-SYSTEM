@@ -3,9 +3,16 @@ import { useCallback, useEffect, useState } from 'react';
 import { deleteManual, getManual, getManualCapabilities, getManualPage, searchManualPages } from '../api/manualApi.js';
 import ManualUploadDialog from './ManualUploadDialog.jsx';
 import ManualMergeDialog from './ManualMergeDialog.jsx';
+import RecommendationPanel from './RecommendationPanel.jsx';
 
 const RECENT_SEARCHES_KEY = 'kmanual.recentManualSearches';
 const RECENT_SEARCHES_LIMIT = 5;
+const SEARCH_SCOPES = {
+  all: '전체 검색',
+  manual: '매뉴얼',
+  body: '본문',
+  recommendation: '추천 검색',
+};
 
 function readRecentSearches() {
   try {
@@ -142,8 +149,9 @@ export default function ManualsPage() {
   const [uploadTarget, setUploadTarget] = useState(null);
   const [mergeTarget, setMergeTarget] = useState(null);
   const [contextMenu, setContextMenu] = useState(null);
+  const isRecommendationMode = searchScope === 'recommendation';
   const isSearchCurrent = submittedQuery === query.trim() && !isComposing;
-  const isSearchMode = Boolean(submittedQuery && isSearchCurrent);
+  const isSearchMode = !isRecommendationMode && Boolean(submittedQuery && isSearchCurrent);
 
   const rememberSearch = useCallback((value, scope) => {
     if (!value) return;
@@ -187,7 +195,8 @@ export default function ManualsPage() {
 
   useEffect(() => {
     let isCurrent = true;
-    if (submittedQuery && searchScope === 'body') {
+    // 추천 검색에서는 공통 추천 API만 사용하고 기존 목록·본문 조회를 중단합니다.
+    if (isRecommendationMode || (submittedQuery && searchScope === 'body')) {
       setIsLoading(false);
       setListError('');
       return () => { isCurrent = false; };
@@ -207,12 +216,12 @@ export default function ManualsPage() {
     return () => {
       isCurrent = false;
     };
-  }, [submittedQuery, requestedPage, reloadKey, searchScope]);
+  }, [submittedQuery, requestedPage, reloadKey, searchScope, isRecommendationMode]);
 
   useEffect(() => {
     let isCurrent = true;
     setPageSearchError('');
-    if (!submittedQuery || searchScope === 'manual') {
+    if (!submittedQuery || searchScope === 'manual' || isRecommendationMode) {
       setBodySearchPage({ items: [], page: 1, totalPages: 0, total: 0 });
       setBodySearchQuery('');
       setIsPageSearchLoading(false);
@@ -233,7 +242,7 @@ export default function ManualsPage() {
       })
       .finally(() => { if (isCurrent) setIsPageSearchLoading(false); });
     return () => { isCurrent = false; };
-  }, [submittedQuery, bodyRequestedPage, reloadKey, searchScope]);
+  }, [submittedQuery, bodyRequestedPage, reloadKey, searchScope, isRecommendationMode]);
 
   useEffect(() => {
     if (!contextMenu) return undefined;
@@ -337,7 +346,7 @@ export default function ManualsPage() {
   }
 
   return (
-    <section className={`page-content manual-list-page${isSearchMode ? (expandedResults ? ' has-expanded-results' : ' has-search-results') : ''}`}>
+    <section className={`page-content manual-list-page${isRecommendationMode ? ' has-recommendation-results' : isSearchMode ? (expandedResults ? ' has-expanded-results' : ' has-search-results') : ''}`}>
       {message && <div className="manual-toast" role="status" aria-live="polite">{message}</div>}
       <header className="page-header">
         <h1>매뉴얼</h1>
@@ -354,19 +363,17 @@ export default function ManualsPage() {
           <label className="manual-search-scope-label">
             <span className="visually-hidden">검색 범위</span>
             <select className="manual-search-scope" value={searchScope} onChange={handleSearchScopeChange}>
-              <option value="all">전체 검색</option>
-              <option value="manual">매뉴얼</option>
-              <option value="body">본문</option>
+              {Object.entries(SEARCH_SCOPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
           <div className="manual-search-input-wrap" onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget)) setIsRecentSearchesOpen(false);
           }}>
             <label className="search-input">
-              <span className="visually-hidden">선택한 범위에서 매뉴얼 정보 또는 PDF 본문 검색</span>
+              <span className="visually-hidden">{isRecommendationMode ? '관련 매뉴얼과 과거 상담 추천 검색' : '선택한 범위에서 매뉴얼 정보 또는 PDF 본문 검색'}</span>
               <input
                 type="search"
-                placeholder="제목, 파일명, 번호, 등록일 또는 본문 검색"
+                placeholder={isRecommendationMode ? '문의 내용 또는 찾고 싶은 자료 입력' : '제목, 파일명, 번호, 등록일 또는 본문 검색'}
                 value={query}
                 onFocus={() => setIsRecentSearchesOpen(true)}
                 onChange={(event) => setQuery(event.target.value)}
@@ -391,7 +398,7 @@ export default function ManualsPage() {
                     onClick={() => selectRecentSearch(item)}
                   >
                     <span>{item.query}</span>
-                    <small>{item.scope === 'body' ? '본문' : item.scope === 'manual' ? '매뉴얼' : '전체 검색'}</small>
+                    <small>{SEARCH_SCOPES[item.scope] || SEARCH_SCOPES.all}</small>
                   </button>
                 ))}
               </div>
@@ -400,6 +407,12 @@ export default function ManualsPage() {
           <button type="submit" className="manual-search-submit">검색</button>
         </form>
       </section>
+
+      {isRecommendationMode && (
+        // 검색어가 바뀌거나 다시 검색하면 과거 상담의 첫 페이지부터 조회합니다.
+        <RecommendationPanel key={`${query.trim().replace(/\s+/g, ' ')}:${reloadKey}`}
+          inquiry={query} composing={isComposing} manualSearch />
+      )}
 
       {isSearchMode && searchScope !== 'manual' && expandedResults !== 'list' && (
         <section className={`dashboard-panel manual-body-results${expandedResults === 'body' ? ' is-expanded' : ' is-preview'}`} aria-labelledby="manual-body-results-heading">
@@ -442,7 +455,7 @@ export default function ManualsPage() {
         </section>
       )}
 
-      {(!isSearchMode || searchScope !== 'body') && (expandedResults !== 'body' || searchScope === 'manual') && <section className={`dashboard-panel manual-results${isSearchMode && expandedResults !== 'list' ? ' is-preview' : ''}${expandedResults === 'list' ? ' is-expanded' : ''}`} aria-labelledby="manual-list-heading">
+      {!isRecommendationMode && (!isSearchMode || searchScope !== 'body') && (expandedResults !== 'body' || searchScope === 'manual') && <section className={`dashboard-panel manual-results${isSearchMode && expandedResults !== 'list' ? ' is-preview' : ''}${expandedResults === 'list' ? ' is-expanded' : ''}`} aria-labelledby="manual-list-heading">
         <div className="manual-list-heading">
           <h2 id="manual-list-heading">매뉴얼 목록</h2>
           <div className="manual-list-heading-actions">

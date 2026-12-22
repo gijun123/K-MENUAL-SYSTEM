@@ -20,8 +20,9 @@ public class ManualSearchScorer {
         String normalizedTitle = normalize(manualTitle);
         int score = countOccurrences(normalizedPage, normalizedQuery) > 0 ? EXACT_PHRASE_SCORE : 0;
         int matchedWords = 0;
-        for (String word : normalizedQuery.split(" ")) {
-            int pageOccurrences = Math.min(countOccurrences(normalizedPage, word), MAX_COUNTED_OCCURRENCES);
+        String[] words = normalizedQuery.split(" ");
+        for (String word : words) {
+            int pageOccurrences = countOccurrences(normalizedPage, word);
             if (pageOccurrences > 0) {
                 matchedWords++;
                 score += pageOccurrences * MATCHING_WORD_SCORE;
@@ -30,7 +31,7 @@ public class ManualSearchScorer {
                 score += TITLE_MATCH_SCORE;
             }
         }
-        if (matchedWords == normalizedQuery.split(" ").length) score += ALL_WORDS_SCORE;
+        if (matchedWords == words.length) score += ALL_WORDS_SCORE;
         return score;
     }
 
@@ -41,7 +42,7 @@ public class ManualSearchScorer {
     private int countOccurrences(String text, String term) {
         int count = 0;
         int fromIndex = 0;
-        while ((fromIndex = text.indexOf(term, fromIndex)) >= 0) {
+        while (count < MAX_COUNTED_OCCURRENCES && (fromIndex = text.indexOf(term, fromIndex)) >= 0) {
             count++;
             fromIndex += term.length();
         }
