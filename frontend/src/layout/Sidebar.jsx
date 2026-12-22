@@ -5,6 +5,7 @@ const navigationItems = [
   { href: '/', label: '대시보드', page: 'dashboard', icon: 'dashboard' },
   { href: '/consultations', label: '상담 이력', page: 'consultations', icon: 'consultations' },
   { href: '/manuals', label: '매뉴얼', page: 'manuals', icon: 'manuals' },
+  { href: '/statistics', label: '통계', page: 'statistics', icon: 'statistics' },
 ];
 
 export default function Sidebar({
@@ -49,6 +50,7 @@ export default function Sidebar({
               {item.icon === 'dashboard' && <><rect x="3.5" y="3.5" width="7" height="7" rx="1.2" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.2" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.2" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.2" /></>}
               {item.icon === 'consultations' && <><path d="M5 5.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 3v-3H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" /><path d="M7.5 10h9M7.5 13h6" /></>}
               {item.icon === 'manuals' && <><path d="M4 5.5a2 2 0 0 1 2-2h5v16H6a2 2 0 0 0-2 2V5.5Z" /><path d="M20 5.5a2 2 0 0 0-2-2h-5v16h5a2 2 0 0 1 2 2V5.5Z" /><path d="M7 7.5h1.5M15.5 7.5H17" /></>}
+              {item.icon === 'statistics' && <><path d="M4 19.5V12m5 7.5V5m5 14.5v-10m5 10V8" /><path d="M2.5 20.5h19" /></>}
             </svg>
             <span className="nav-link-label">{item.label}</span>
           </a>

@@ -56,6 +56,13 @@ public class SecurityConfig {
                 .formLogin(form -> form
                         .loginProcessingUrl("/api/auth/login")
                         .successHandler((request, response, authentication) -> {
+                            String sessionId = request.getSession(false).getId();
+                            jdbc.update("""
+                                    INSERT INTO user_sessions (session_id, user_id, last_seen_at)
+                                    SELECT ?, id, UTC_TIMESTAMP() FROM users
+                                    WHERE username = ? AND is_active = TRUE
+                                    ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), last_seen_at = VALUES(last_seen_at)
+                                    """, sessionId, authentication.getName());
                             jdbc.update("UPDATE users SET activity_status = 'ACTIVE' WHERE username = ?",
                                     authentication.getName());
                             response.setStatus(HttpServletResponse.SC_NO_CONTENT);
@@ -66,8 +73,14 @@ public class SecurityConfig {
                         .logoutUrl("/api/auth/logout")
                         .logoutSuccessHandler((request, response, authentication) -> {
                             if (authentication != null) {
-                                jdbc.update("UPDATE users SET activity_status = 'OFFLINE' WHERE username = ?",
-                                        authentication.getName());
+                                jdbc.update("DELETE FROM user_sessions WHERE session_id = ?", request.getRequestedSessionId());
+                                jdbc.update("""
+                                        UPDATE users SET activity_status = 'OFFLINE'
+                                        WHERE username = ? AND NOT EXISTS (
+                                            SELECT 1 FROM user_sessions sessions
+                                            WHERE sessions.user_id = users.id
+                                        )
+                                        """, authentication.getName());
                             }
                             response.setStatus(HttpServletResponse.SC_NO_CONTENT);
                         })

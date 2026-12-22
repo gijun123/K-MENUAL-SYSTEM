@@ -239,10 +239,10 @@ function DashboardContent({ data, loading, activity, canManageNotices, recentMan
         <DashboardNotices canManage={canManageNotices} />
       </div>
       <div className="dashboard-charts">
-        <Panel title="시간대별 상담 건수 추이">
+        <Panel title="시간대별 상담 건수 추이" href="/statistics">
           {hourlyTrend.length ? <TrendChart trend={hourlyTrend} hourly /> : <p className="dashboard-placeholder">{placeholder}</p>}
         </Panel>
-        <Panel title="일자별 상담 건수 추이" actions={(
+        <Panel title="일자별 상담 건수 추이" href="/statistics" actions={(
           <div className="dashboard-period-switch" role="group" aria-label="상담 추이 조회 기간">
             <button type="button" aria-pressed={period === 'weekly'} onClick={() => setPeriod('weekly')}>일주일</button>
             <button type="button" aria-pressed={period === 'monthly'} onClick={() => setPeriod('monthly')}>이번 달</button>

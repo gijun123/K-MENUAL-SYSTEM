@@ -13,6 +13,10 @@ export function getTeamStatus(signal) {
   return request('/api/activity', { signal });
 }
 
+export function sendActivityHeartbeat(signal) {
+  return request('/api/activity/heartbeat', { method: 'PUT', signal });
+}
+
 async function writeJson(path, method, body, signal) {
   const csrf = await request('/api/auth/csrf', { signal });
   return request(path, {

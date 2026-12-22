@@ -25,6 +25,8 @@ kmanual:
 
 # 최초 관리자 초기화 설정
 app:
+  activity:
+    session-timeout: ${ACTIVITY_SESSION_TIMEOUT:PT30M}
   initial-admin:
     enabled: ${INITIAL_ADMIN_ENABLED:false}
     username: ${INITIAL_ADMIN_USERNAME:}
