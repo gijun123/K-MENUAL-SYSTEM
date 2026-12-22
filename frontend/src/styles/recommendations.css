@@ -1,0 +1,155 @@
+/* 상담 등록에서만 추천 영역을 오른쪽에 배치하고 좁은 화면에서는 입력란 아래로 보냅니다. */
+.consultation-modal.consultation-create {
+  width: min(100%, 78rem);
+  min-width: 0;
+}
+
+.consultation-create .consultation-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(21rem, 1fr);
+  column-gap: 1.5rem;
+}
+
+.consultation-create .consultation-dialog-actions,
+.consultation-create .consultation-error {
+  grid-column: 1;
+}
+
+.recommendation-panel {
+  min-width: 0;
+  overflow-y: auto;
+  padding: 1rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-background);
+}
+
+.consultation-create .recommendation-panel {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  max-height: min(79dvh, 48rem);
+}
+
+/* 매뉴얼 검색은 두 결과 영역을 나란히 표시하고 페이지 탐색이 가능한 높이를 확보합니다. */
+.recommendation-panel--manual {
+  min-height: 0;
+  align-self: stretch;
+}
+
+.recommendation-panel--manual .recommendation-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.recommendation-panel h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.recommendation-panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0.85rem 0 0.4rem;
+  font-size: var(--ui-text);
+}
+
+.recommendation-panel h3 span {
+  padding: 0.05rem 0.45rem;
+  border-radius: 1rem;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  font-size: var(--ui-text-small);
+}
+
+.recommendation-panel p {
+  margin: 0.5rem 0 0;
+  color: var(--ui-muted);
+  line-height: 1.65;
+}
+
+.recommendation-panel ol {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+}
+
+.recommendation-item {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  padding: 0.4rem 0.65rem;
+}
+
+.recommendation-item + .recommendation-item {
+  border-top: 1px solid var(--ui-border);
+}
+
+.recommendation-item a {
+  min-width: 0;
+  text-decoration: none;
+}
+
+.recommendation-item a:hover strong {
+  text-decoration: underline;
+}
+
+.recommendation-item strong,
+.recommendation-item a span:first-of-type {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.recommendation-item a span:first-of-type {
+  margin-top: 0.15rem;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-small);
+}
+
+.recommendation-votes {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.recommendation-votes button {
+  width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+}
+
+.recommendation-votes button[aria-pressed='true'] {
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--ui-accent);
+}
+
+.recommendation-item [role='alert'] {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 60rem) {
+  .consultation-create .consultation-form {
+    display: block;
+  }
+
+  .consultation-create .recommendation-panel {
+    position: static;
+    max-height: none;
+    margin-top: 1rem;
+    padding: 0.75rem;
+  }
+
+  .recommendation-panel--manual .recommendation-results {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

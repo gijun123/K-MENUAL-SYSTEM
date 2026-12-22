@@ -1,5 +1,6 @@
 /** 담당: 권현재 — 최신 PDF와 버전 기록을 보여주는 매뉴얼 상세 화면입니다. */
 import { useEffect, useState } from 'react';
+import { recordRecommendedDetail } from '../api/consultationsApi.js';
 import { getManual } from '../api/manualApi.js';
 import { rememberManual } from '../api/recentManuals.js';
 
@@ -8,6 +9,7 @@ function formatDate(value) {
 }
 
 export default function ManualDetailPage({ manualId, username }) {
+  const [viewError, setViewError] = useState(false);
   const [manual, setManual] = useState(null);
   const [selectedVersionId, setSelectedVersionId] = useState(null);
   const [error, setError] = useState('');
@@ -18,6 +20,7 @@ export default function ManualDetailPage({ manualId, username }) {
       .then((data) => {
         if (!isCurrent) return;
         setManual(data);
+        recordRecommendedDetail('MANUAL', data.id).catch(() => setViewError(true));
         // 검색 목록에서 지정한 버전이 이 매뉴얼에 속하는 경우 먼저 표시합니다.
         const requestedId = Number(new URLSearchParams(window.location.search).get('version'));
         const requestedVersion = data.versions.find((version) => version.id === requestedId);
@@ -51,6 +54,7 @@ export default function ManualDetailPage({ manualId, username }) {
   return (
     <section className="page-content manual-detail-page">
       <a className="manual-back-link" href="/manuals">← 매뉴얼 목록</a>
+      {viewError && <p role="status">추천 열람 기록을 저장하지 못했습니다.</p>}
       <header className="dashboard-panel manual-detail-toolbar">
         <div className="manual-detail-heading">
           <h1>{manual.title}</h1>

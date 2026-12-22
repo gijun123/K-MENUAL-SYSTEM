@@ -6,8 +6,11 @@ import {
   getConsultation,
   getConsultationOptions,
   getConsultations,
+  recordRecommendedDetail,
   updateConsultation,
 } from '../api/consultationsApi.js';
+
+import RecommendationPanel from './RecommendationPanel.jsx';
 
 const PAGE_SIZE = 20;
 const REQUESTER_CATEGORIES = ['학교', '학부모', '학생', '튜터'];
@@ -128,6 +131,7 @@ function ConsultationForm({ consultation, options, username, onCancel, onSave })
     inquiryContent: consultation.inquiryContent ?? '',
     actionContent: consultation.actionContent ?? '',
   } : emptyForm());
+  const [composing, setComposing] = useState(false);
   const [receivedAt] = useState(() => consultation?.createdAt ? {
     date: consultation.createdAt.slice(0, 10),
     time: consultation.createdAt.slice(11, 16),
@@ -282,6 +286,8 @@ function ConsultationForm({ consultation, options, username, onCancel, onSave })
           문의사항
           <textarea
             id="inquiryContent"
+            onCompositionStart={() => setComposing(true)}
+            onCompositionEnd={() => setComposing(false)}
             value={form.inquiryContent}
             onChange={(event) => updateField('inquiryContent', event.target.value)}
             rows={5}
@@ -306,6 +312,7 @@ function ConsultationForm({ consultation, options, username, onCancel, onSave })
           {fieldErrors.actionContent && <span id="actionContent-error" className="consultation-field-error">{fieldErrors.actionContent}</span>}
         </label>
       </div>
+      {!consultation && <RecommendationPanel inquiry={form.inquiryContent} composing={composing} />}
       {error && <p className="consultation-error" role="alert">{error}</p>}
       <div className="consultation-dialog-actions">
         <button type="button" onClick={onCancel}>취소</button>
@@ -380,6 +387,7 @@ export default function ConsultationsPage({ username = '' }) {
     try {
       const consultation = await getConsultation(id);
       setModal({ mode: 'detail', consultation });
+      recordRecommendedDetail('CONSULTATION', id).catch(() => setError('추천 열람 기록을 저장하지 못했습니다.'));
     } catch (requestError) {
       setError(requestError.message);
     }
@@ -502,7 +510,7 @@ export default function ConsultationsPage({ username = '' }) {
         <div className="consultation-modal-backdrop" onMouseDown={(event) => {
           if (event.target === event.currentTarget) setModal(null);
         }}>
-          <section className="consultation-modal" role="dialog" aria-modal="true" aria-labelledby="consultation-modal-title">
+          <section className={modal.mode === 'create' ? 'consultation-modal consultation-create' : 'consultation-modal'} role="dialog" aria-modal="true" aria-labelledby="consultation-modal-title">
             <header>
               <h2 id="consultation-modal-title">
                 {modal.mode === 'detail' ? '상담 상세' : modal.mode === 'edit' ? '상담 수정' : '상담 등록'}
