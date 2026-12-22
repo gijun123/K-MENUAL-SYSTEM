@@ -1,6 +1,6 @@
 /** 로그인 후 페이지에서 공유하는 기본 레이아웃입니다. */
 import { createContext, useEffect, useRef, useState } from 'react';
-import { getTeamStatus, updateActivity } from '../api/dashboardApi.js';
+import { getTeamStatus, sendActivityHeartbeat, updateActivity } from '../api/dashboardApi.js';
 import Sidebar from './Sidebar.jsx';
 
 export const TeamActivityContext = createContext(null);
@@ -39,12 +39,44 @@ export default function AppLayout({ activePage, user = null, onLogout, children 
       }
     }
     refresh();
-    const interval = activePage === 'dashboard' ? window.setInterval(refresh, 30000) : null;
+    const interval = window.setInterval(refresh, 30000);
     return () => {
       controller.abort();
       if (interval !== null) window.clearInterval(interval);
     };
-  }, [activePage, revision, username]);
+  }, [revision, username]);
+
+  useEffect(() => {
+    if (!username) return;
+    const controller = new AbortController();
+    let heartbeatPending = false;
+    async function heartbeat() {
+      if (heartbeatPending || controller.signal.aborted) return;
+      heartbeatPending = true;
+      try {
+        await sendActivityHeartbeat(controller.signal);
+      } catch {
+        // 세션이 만료되면 다음 인증 요청에서 로그인 화면으로 안내합니다.
+      } finally {
+        heartbeatPending = false;
+      }
+    }
+    function heartbeatWhenVisible() {
+      if (document.visibilityState === 'visible') heartbeat();
+    }
+    heartbeat();
+    const interval = window.setInterval(heartbeat, 30000);
+    document.addEventListener('visibilitychange', heartbeatWhenVisible);
+    window.addEventListener('focus', heartbeat);
+    window.addEventListener('pageshow', heartbeat);
+    return () => {
+      controller.abort();
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', heartbeatWhenVisible);
+      window.removeEventListener('focus', heartbeat);
+      window.removeEventListener('pageshow', heartbeat);
+    };
+  }, [username]);
 
   async function selectStatus(status) {
     if (updating.current) return;

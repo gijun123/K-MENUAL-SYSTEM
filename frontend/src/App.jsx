@@ -6,6 +6,7 @@ import DashboardPage from './pages/DashboardPage.jsx';
 import ManualDetailPage from './pages/ManualDetailPage.jsx';
 import ManualsPage from './pages/ManualsPage.jsx';
 import MyPage from './pages/MyPage.jsx';
+import StatisticsPage from './pages/StatisticsPage.jsx';
 import './styles/layout.css';
 import './App.css';
 import './styles/dashboard.css';
@@ -13,12 +14,14 @@ import './styles/manual.css';
 import './styles/mypage.css';
 import './styles/dashboard-notices.css';
 import './styles/sidebar.css';
+import './styles/statistics.css';
 
 const routes = {
     '/': { component: DashboardPage, activePage: 'dashboard' },
     '/consultations': { component: ConsultationsPage, activePage: 'consultations' },
     '/manuals': { component: ManualsPage, activePage: 'manuals' },
     '/mypage': { component: MyPage },
+    '/statistics': { component: StatisticsPage, activePage: 'statistics' },
     '/admin': { component: AdminPage, activePage: 'admin' },
 };
 
