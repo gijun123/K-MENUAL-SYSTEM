@@ -9,6 +9,8 @@ import org.apache.poi.ss.usermodel.VerticalAlignment;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -16,8 +18,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
-import org.springframework.http.HttpStatus;
 
 import java.nio.charset.StandardCharsets;
 import java.io.ByteArrayOutputStream;
@@ -25,7 +25,7 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
+import static com.kone.manual.dashboard.StatisticsQueryService.*;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,7 +33,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/statistics")
 public class StatisticsController {
-    private static final int MAX_RANGE_DAYS = 366;
     private static final DateTimeFormatter EXPORT_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private final JdbcTemplate jdbc;
 
@@ -154,22 +153,6 @@ public class StatisticsController {
                 query.parameters().toArray());
     }
 
-    private Filters filters(HttpServletRequest request, LocalDate from, LocalDate to,
-                            String inquiryType, String businessName, String osName, String schoolName,
-                            String username) {
-        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
-        LocalDate end = to == null ? today : to;
-        LocalDate start = from == null ? end.minusDays(29) : from;
-        if (start.isAfter(end) || end.isAfter(today)
-                || ChronoUnit.DAYS.between(start, end) >= MAX_RANGE_DAYS) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "조회 기간은 오늘까지 최대 1년으로 선택하세요.");
-        }
-        boolean admin = request.isUserInRole("ADMIN");
-        return new Filters(start, end, clean(inquiryType), clean(businessName), clean(osName),
-                clean(schoolName), admin ? clean(username) : null,
-                admin ? null : request.getUserPrincipal().getName());
-    }
-
     private StatisticsData buildData(Filters filters) {
         Query query = query(filters);
         Long total = jdbc.queryForObject("SELECT COUNT(*) FROM consultations c JOIN users u ON u.id = c.author_id "
@@ -209,34 +192,6 @@ public class StatisticsController {
                 (row, index) -> row.getString("label"), query.parameters().toArray());
     }
 
-    private Query query(Filters filters) {
-        List<String> conditions = new ArrayList<>();
-        List<Object> parameters = new ArrayList<>();
-        conditions.add("c.created_at >= ? AND c.created_at < ?");
-        parameters.add(filters.from().atStartOfDay());
-        parameters.add(filters.to().plusDays(1).atStartOfDay());
-        if (filters.owner() != null) {
-            conditions.add("u.username = ?");
-            parameters.add(filters.owner());
-        }
-        if (filters.username() != null) {
-            conditions.add("u.username = ?");
-            parameters.add(filters.username());
-        }
-        addCondition(conditions, parameters, "c.inquiry_type", filters.inquiryType());
-        addCondition(conditions, parameters, "c.business_name", filters.businessName());
-        addCondition(conditions, parameters, "c.os_name", filters.osName());
-        addCondition(conditions, parameters, "c.school_name", filters.schoolName());
-        return new Query(" WHERE " + String.join(" AND ", conditions), parameters);
-    }
-
-    private void addCondition(List<String> conditions, List<Object> parameters, String column, String value) {
-        if (value != null) {
-            conditions.add("COALESCE(NULLIF(TRIM(" + column + "), ''), '미지정') = ?");
-            parameters.add(value);
-        }
-    }
-
     private List<Count> fillDaily(LocalDate from, LocalDate to, List<Count> daily) {
         var counts = daily.stream().collect(java.util.stream.Collectors.toMap(
                 item -> LocalDate.parse(item.label()), Count::count));
@@ -261,12 +216,6 @@ public class StatisticsController {
         return "\"" + safeValue.replace("\"", "\"\"") + "\"";
     }
 
-    private String clean(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
-    }
-
-    private record Filters(LocalDate from, LocalDate to, String inquiryType, String businessName,
-                           String osName, String schoolName, String username, String owner) {}
     private record ExportRow(int id, String receivedAt, String title, String schoolName, String inquiryType,
                              String businessName, String osName, String username, String inquiryContent,
                              String actionContent) {
@@ -275,7 +224,6 @@ public class StatisticsController {
                     businessName, osName, username, inquiryContent, actionContent};
         }
     }
-    private record Query(String where, List<Object> parameters) {}
     public record Count(String label, long count) {}
     public record FilterOptions(List<String> inquiryTypes, List<String> businesses,
                                 List<String> operatingSystems, List<String> schools, List<String> receivers) {}

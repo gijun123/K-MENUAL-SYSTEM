@@ -6,6 +6,7 @@ import DashboardPage from './pages/DashboardPage.jsx';
 import ManualDetailPage from './pages/ManualDetailPage.jsx';
 import ManualsPage from './pages/ManualsPage.jsx';
 import MyPage from './pages/MyPage.jsx';
+import AiReportPage from './pages/AiReportPage.jsx';
 import StatisticsPage from './pages/StatisticsPage.jsx';
 import './styles/layout.css';
 import './App.css';
@@ -21,6 +22,7 @@ const routes = {
     '/consultations': { component: ConsultationsPage, activePage: 'consultations' },
     '/manuals': { component: ManualsPage, activePage: 'manuals' },
     '/mypage': { component: MyPage },
+    '/ai-report': { component: AiReportPage, activePage: 'ai-report' },
     '/statistics': { component: StatisticsPage, activePage: 'statistics' },
     '/admin': { component: AdminPage, activePage: 'admin' },
 };

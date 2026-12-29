@@ -1,16 +1,10 @@
 /** 기간과 조건별 상담 통계를 조회하고 CSV로 내려받습니다. */
 import { useEffect, useMemo, useState } from 'react';
 import { downloadStatistics, getStatistics } from '../api/statisticsApi.js';
+import { initialFilters, StatisticsFilters, today } from './StatisticsFilters.jsx';
 import '../styles/statistics.css';
 
 const number = new Intl.NumberFormat('ko-KR');
-const today = () => new Date().toLocaleDateString('sv-SE');
-const shiftDate = (date, amount) => {
-  const next = new Date(`${date}T12:00:00`);
-  next.setDate(next.getDate() + amount);
-  return next.toLocaleDateString('sv-SE');
-};
-const initialFilters = () => ({ from: shiftDate(today(), -29), to: today(), inquiryType: '', businessName: '', osName: '', schoolName: '', username: '' });
 
 function StatCard({ title, items }) {
   const maximum = Math.max(...items.map((item) => item.count), 1);
@@ -133,13 +127,6 @@ export default function StatisticsPage({ role }) {
     }
   }
 
-  const optionLists = {
-    inquiryType: options?.inquiryTypes ?? [],
-    businessName: options?.businesses ?? [],
-    osName: options?.operatingSystems ?? [],
-    schoolName: options?.schools ?? [],
-    username: options?.receivers ?? [],
-  };
   const total = data?.total ?? 0;
   return (
     <section className="page-content statistics-page">
@@ -159,33 +146,8 @@ export default function StatisticsPage({ role }) {
         </div>
       </header>
 
-      <form className="statistics-filters" onSubmit={handleSubmit}>
-        <div className="statistics-filter-row">
-          <label>시작일<input type="date" value={filters.from} max={filters.to}
-            onChange={(event) => setFilters((current) => ({ ...current, from: event.target.value }))} /></label>
-          <label>종료일<input type="date" value={filters.to} min={filters.from} max={today()}
-            onChange={(event) => setFilters((current) => ({ ...current, to: event.target.value }))} /></label>
-          <div className="statistics-presets" role="group" aria-label="기간 빠른 선택">
-            <button type="button" onClick={() => setDateRange(shiftDate(today(), -6))}>최근 7일</button>
-            <button type="button" onClick={() => setDateRange(shiftDate(today(), -29))}>최근 30일</button>
-            <button type="button" onClick={() => setDateRange(`${today().slice(0, 8)}01`)}>이번 달</button>
-          </div>
-        </div>
-        <div className="statistics-filter-row statistics-filter-selects">
-          {[
-            ['inquiryType', '문의 유형'], ['businessName', '사업명'], ['osName', 'OS'], ['schoolName', '학교명'],
-            ...(role === 'ADMIN' ? [['username', '담당자']] : []),
-          ].map(([key, label]) => (
-            <label key={key}>{label}
-              <select value={filters[key]} onChange={(event) => setFilters((current) => ({ ...current, [key]: event.target.value }))}>
-                <option value="">전체</option>
-                {optionLists[key].map((value) => <option key={value} value={value}>{value}</option>)}
-              </select>
-            </label>
-          ))}
-          <button className="primary-button" type="submit" disabled={loading}>조회</button>
-        </div>
-      </form>
+      <StatisticsFilters filters={filters} setFilters={setFilters} role={role} options={options}
+        setDateRange={setDateRange} handleSubmit={handleSubmit} loading={loading} />
 
       {error && <div className="statistics-error" role="alert">{error}
         <button type="button" onClick={() => setApplied({ ...applied })}>다시 시도</button>

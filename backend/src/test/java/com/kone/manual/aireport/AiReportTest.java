@@ -1,0 +1,187 @@
+package com.kone.manual.aireport;
+
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.List;
+
+import static com.kone.manual.aireport.ReportAnalysis.*;
+import static com.kone.manual.dashboard.StatisticsQueryService.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+/** 권한 우회, 기간 경계, 자체 파일 재분석 및 편집 문장 출력의 회귀를 확인합니다. */
+class AiReportTest {
+    private static final LocalDate START = LocalDate.of(2024, 3, 1);
+    private static final LocalDate END = LocalDate.of(2024, 3, 31);
+
+    @Test
+    void forcesOwnerEvenWhenUsernameIsForged() {
+        var request = new MockHttpServletRequest();
+        request.setUserPrincipal(() -> "fixture-a");
+        var own = filters(request, START, END, " 유형 ", "사업", "OS", "학교", "fixture-b");
+        assertEquals("fixture-a", own.owner());
+        assertNull(own.username());
+        assertEquals(List.of(START.atStartOfDay(), END.plusDays(1).atStartOfDay(),
+                "fixture-a", "유형", "사업", "OS", "학교"), query(own).parameters());
+        request.addUserRole("ADMIN");
+        var admin = filters(request, START, END, null, null, null, null, "fixture-b");
+        assertNull(admin.owner());
+        assertEquals("fixture-b", admin.username());
+        assertThrows(ResponseStatusException.class, () ->
+                filters(request, END, START, null, null, null, null, null));
+        assertThrows(ResponseStatusException.class, () ->
+                filters(request, START, START.plusDays(366), null, null, null, null, null));
+    }
+
+    @Test
+    void selectsCalendarMonthsAndMatchingWeekdays() {
+        assertEquals(new Period(LocalDate.of(2024, 2, 1), START.minusDays(1)), previous(new Period(START, END)));
+        assertEquals(new Period(START.minusDays(14), START.minusDays(5)),
+                previous(new Period(START, START.plusDays(9))));
+        assertEquals(new Period(START.minusDays(32), START.minusDays(1)),
+                previous(new Period(START, START.plusDays(31))));
+    }
+
+    private MockMultipartFile csv(String content) {
+        return new MockMultipartFile("file", "report.csv", "text/csv", content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void readsQuotedExportsAndIgnoresDuplicateTickets() throws Exception {
+        var file = csv("\uFEFF접수번호,접수일시,문의 유형,문의 내용\r\n"
+                + "1,2024-02-10 09:00,기타,테스트\r\n"
+                + "2,2024-03-31 23:59,\"유형, A\",\"충전, \"\"충전\"\"\n로그인\"\r\n"
+                + "2,2024-03-31 23:59,\"유형, A\",\"충전, \"\"충전\"\"\n로그인\"\r\n"
+                + "3,2024-02-30,기타,테스트");
+        var result = ReportFileReader.read(file, null, START, END);
+        assertEquals(1, result.total());
+        assertEquals(1L, result.previous());
+        assertTrue(result.note().contains("중복 제외 1"));
+        assertTrue(result.note().contains("날짜 오류 1"));
+        var words = result.statistics().current().keywords();
+        assertEquals(2, words.size());
+        assertTrue(words.stream().allMatch(item -> item.count() == 1));
+    }
+
+    @Test
+    void validatesCountsIdsAndHeaders() {
+        for (String value : List.of("문의 유형\n충전", "날짜,건수\n2024-03-01,-1",
+                "날짜,건수\n2024-03-01,1.2", "날짜,상담ID\n2024-03-01,1\n2024-03-02,1",
+                "날짜,date\n2024-03-01,2024-03-01", "날짜,유형\n2024-03-01,\"오류")) {
+            assertThrows(IllegalArgumentException.class, () -> ReportFileReader.read(csv(value), null, START, END));
+        }
+    }
+
+    @Test
+    void selectsSheetAndMatchesCsvAggregates() throws Exception {
+        var fromCsv = ReportFileReader.read(csv("날짜,문의 유형,건수\n2024-03-02,로그인,7"), null, START, END);
+        assertNull(fromCsv.previous());
+        assertEquals(7L, fromCsv.total());
+        try (var book = new XSSFWorkbook(); var buffer = new ByteArrayOutputStream()) {
+            book.createSheet("안내");
+            var sheet = book.createSheet("집계");
+            var header = sheet.createRow(0);
+            header.createCell(0).setCellValue("날짜");
+            header.createCell(1).setCellValue("문의 유형");
+            header.createCell(2).setCellValue("건수");
+            var row = sheet.createRow(1);
+            var date = row.createCell(0);
+            date.setCellValue(START.plusDays(1));
+            var style = book.createCellStyle();
+            style.setDataFormat(book.createDataFormat().getFormat("yyyy-mm-dd"));
+            date.setCellStyle(style);
+            row.createCell(1).setCellValue("로그인");
+            row.createCell(2).setCellValue(7);
+            book.write(buffer);
+            var file = new MockMultipartFile("file", "test.xlsx", null, buffer.toByteArray());
+            assertEquals(List.of("안내", "집계"), ReportFileReader.sheets(file));
+            assertThrows(IllegalArgumentException.class, () -> ReportFileReader.read(file, "안내", START, END));
+            var excel = ReportFileReader.read(file, "집계", START, END);
+            assertEquals(fromCsv.statistics(), excel.statistics());
+        }
+    }
+
+    @Test
+    void wordContainsOnlyIncludedSentencesAndEvidence() throws Exception {
+        String base = "# 상담 운영 보고서 초안\n## 기간 통계 AI 분석 요약\n[[ai]] 포함 문장\n| 항목 | 건수 |\n| --- | --- |\n| 설정 | 1 |\n";
+        try (var doc = new XWPFDocument(new ByteArrayInputStream(ReportMarkdownWord.write(new ReportMarkdownWord.Request(base, java.util.Map.of()))))) {
+            var text = doc.getParagraphs().stream().map(p -> p.getText()).toList();
+            assertTrue(text.contains("포함 문장"));
+            assertFalse(text.contains("제외 문장"));
+            assertEquals(1, doc.getTables().size());
+        }
+        String restored = base.replace("[[ai]] 포함 문장", "[[ai]] 포함 문장\n[[ai]] 제외 문장");
+        try (var doc = new XWPFDocument(new ByteArrayInputStream(ReportMarkdownWord.write(new ReportMarkdownWord.Request(restored, java.util.Map.of()))))) {
+            assertTrue(doc.getParagraphs().stream().anyMatch(p -> p.getText().equals("제외 문장")));
+        }
+    }
+
+    @Test
+    void prioritizesLargeChangesAndCountsEachKeywordOncePerConsultation() {
+        var rows = new java.util.ArrayList<Entry>();
+        rows.add(new Entry(START.minusDays(7), 4, "기타", "A", "OS", "학교", "A", "교사", java.util.Set.of()));
+        for (int index = 0; index < 8; index++) {
+            rows.add(new Entry(START, 1, "로그인", "A", "OS", "학교", "A", "교사", keywords("로그인 로그인 충전")));
+        }
+        var report = analyze(rows, new Period(START, START), "합성", "전체", "");
+        assertEquals(8, report.total());
+        assertEquals(4L, report.previous());
+        var summary = ReportSummary.build(report, ReportCharts.compare(report.statistics()), true, java.util.Map.of());
+        assertTrue(summary.selected().size() <= 5);
+        assertTrue(summary.candidates().stream().anyMatch(c -> c.text().contains("8건") && c.text().contains("증가")));
+        assertTrue(report.statistics().current().keywords().stream().allMatch(i -> i.count() == 8));
+    }
+
+    @Test
+    void rejectsEmptyDamagedAndOversizedFiles() {
+        for (var file : List.of(csv(""), csv("날짜,유형"), new MockMultipartFile("file", "empty.xlsx", null, new byte[]{1, 2}),
+                new MockMultipartFile("file", "test.csv", null, new byte[12 * 1024 * 1024 + 1]))) {
+            assertThrows(IllegalArgumentException.class, () -> ReportFileReader.read(file, null, START, END));
+        }
+    }
+
+    @Test
+    void fileResponseCanBeEditedAndPostedToWordEndpoint() throws Exception {
+        var report = ReportFileReader.read(csv("날짜,문의 유형,건수\n2024-03-01,설정,30"), null, START, END);
+        var prepared = ReportPreparation.prepare(report, true, java.util.Map.of(), "fixture", true);
+        var service = org.mockito.Mockito.mock(AiReportService.class);
+        var feedback = new ReportFeedback(new org.springframework.jdbc.core.JdbcTemplate());
+        var session = new org.springframework.mock.web.MockHttpSession();
+        var rememberRequest = new MockHttpServletRequest();
+        rememberRequest.setSession(session);
+        feedback.remember(rememberRequest, prepared);
+        org.mockito.Mockito.when(service.file(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(prepared);
+        org.mockito.Mockito.when(service.word(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(invocation -> ReportMarkdownWord.write(feedback.word(invocation.getArgument(0), invocation.getArgument(1))));
+        var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders
+                .standaloneSetup(new AiReportController(service)).build();
+        var json = new tools.jackson.databind.json.JsonMapper();
+        var data = csv("날짜,문의 유형,건수\n2024-03-01,설정,30");
+        var preview = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .multipart("/api/statistics/report/file").file(data).session(session)
+                .param("from", START.toString()).param("to", END.toString()))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andReturn().getResponse();
+        var result = json.readValue(preview.getContentAsByteArray(), ReportPreparation.Prepared.class);
+        assertEquals(30, result.total());
+        var draft = new ReportFeedback.WordRequest("fixture", "baseline", List.of(), List.of(), java.util.Map.of());
+        var reply = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .post("/api/statistics/report/word/preview").session(session).contentType("application/json").content(json.writeValueAsBytes(draft)))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andReturn().getResponse();
+        try (var doc = new XWPFDocument(new ByteArrayInputStream(reply.getContentAsByteArray()))) {
+            assertTrue(doc.getParagraphs().stream().noneMatch(p -> result.summary().contains(p.getText())));
+            assertTrue(doc.getTables().size() > 0);
+        }
+    }
+}

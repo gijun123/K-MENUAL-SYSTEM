@@ -1,0 +1,69 @@
+package com.kone.manual.aireport;
+
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+
+/** 로그인 세션에서 통계보고서 조회, 파일 분석 및 현재 초안 출력을 처리합니다. */
+@RestController
+@RequestMapping("/api/statistics/report")
+public class AiReportController {
+    private final AiReportService reports;
+
+    public AiReportController(AiReportService reports) {
+        this.reports = reports;
+    }
+
+    @GetMapping
+    public ReportPreparation.Prepared database(HttpServletRequest request, @RequestParam LocalDate from, @RequestParam LocalDate to,
+                           @RequestParam(defaultValue = "true") boolean includeSchools) {
+        return reports.database(request, from, to, includeSchools);
+    }
+
+    @PostMapping("/sheets")
+    public List<String> sheets(@RequestParam MultipartFile file) throws IOException {
+        return ReportFileReader.sheets(file);
+    }
+
+    @PostMapping("/file")
+    public ReportPreparation.Prepared file(HttpServletRequest request, @RequestParam MultipartFile file, @RequestParam(required = false) String sheet,
+                       @RequestParam(defaultValue = "true") boolean includeSchools,
+                       @RequestParam(required = false) LocalDate from,
+                       @RequestParam(required = false) LocalDate to) throws IOException {
+        return reports.file(request, file, sheet, from, to, includeSchools);
+    }
+
+    @PostMapping("/feedback")
+    public ResponseEntity<Void> feedback(HttpServletRequest request, @RequestBody ReportFeedback.Request input) {
+        reports.saveFeedback(request, input);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** 현재 미리보기의 본문과 그래프를 같은 순서로 Word에 담습니다. */
+    @PostMapping("/word/preview")
+    public ResponseEntity<byte[]> previewWord(HttpServletRequest request, @RequestBody ReportFeedback.WordRequest document) throws IOException {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=report.docx")
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
+                .body(reports.word(request, document));
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    ResponseEntity<Map<String, String>> invalid(IllegalArgumentException error) {
+        return ResponseEntity.badRequest().body(Map.of("message", error.getMessage()));
+    }
+
+    @ExceptionHandler({IOException.class, org.apache.poi.UnsupportedFileFormatException.class,
+            org.apache.poi.ooxml.POIXMLException.class})
+    ResponseEntity<Map<String, String>> unreadable() {
+        return ResponseEntity.badRequest().body(Map.of("message", "파일 형식과 암호 설정, 손상 여부를 확인하세요."));
+    }
+}
