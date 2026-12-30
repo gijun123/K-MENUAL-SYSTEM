@@ -84,8 +84,9 @@ final class ReportFileReader {
         if (range.length() < 1 || range.length() > 366) throw new IllegalArgumentException("시작일과 종료일을 최대 366일로 지정하세요.");
         String note = "입력 " + reader.rows + "행 · 날짜 오류 " + reader.invalid + "행 · 중복 제외 " + reader.duplicates + "행.";
         if (!reader.columns.containsKey("category")) note += " 요청구분 열이 없어 해당 분석을 생략했습니다.";
-        if (reader.columns.containsKey("count")) note += " 집계표는 행별 건수를 합산하며 키워드 분석을 생략합니다.";
-        return analyze(reader.entries, range, source, "선택한 파일만 · 기간 내 전체", note, false);
+        if (reader.columns.containsKey("count")) note += " 집계표는 행별 건수를 합산합니다.";
+        boolean textAvailable = reader.columns.containsKey("text") && !reader.columns.containsKey("count");
+        return analyze(reader.entries, range, source, "선택한 파일만 · 기간 내 전체", note, false, textAvailable);
     }
 
     private static boolean excel(MultipartFile file) throws IOException {

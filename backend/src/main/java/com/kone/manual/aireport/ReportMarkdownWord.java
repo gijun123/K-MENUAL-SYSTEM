@@ -105,7 +105,7 @@ final class ReportMarkdownWord {
                 } else if (line.startsWith("### ")) {
                     paragraph(doc, line.substring(4), "Heading2", null, line.startsWith("### 부록 "));
                 } else if (line.startsWith("[[ai]] ")) {
-                    paragraph(doc, line.substring(7), "Normal", "C52222", false);
+                    paragraph(doc, line.substring(7), "Normal", null, false);
                 } else if (line.startsWith("- ")) {
                     paragraph(doc, "•  " + line.substring(2), "Normal", null, false);
                 } else if (!line.isBlank()) {

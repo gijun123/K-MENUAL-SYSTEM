@@ -106,12 +106,12 @@ async function captureReportCharts(container) {
 /** 사용자가 선택한 요약을 현재 미리보기 본문에 반영합니다. */
 function insertSummary(report, selected) {
   if (!selected.length) return report;
-  const section = ['## 기간 통계 AI 분석 요약', ...selected.map(item => `[[ai]] ${item.text}`), ''].join('\n');
+  const section = ['## AI 분석', ...selected.map(item => `[[ai]] ${item.text}`), ''].join('\n');
   return report.replace(/^## /m, () => section + '\n## ');
 }
 
 /** 보고서의 표와 선정된 그래프를 미리보기로 변환합니다. */
-function renderMarkdown(text, charts = new Map(), summaryIndexes = null) {
+function renderMarkdown(text, charts = new Map(), summaryIndexes = null, excludedIndexes = []) {
   const safe = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const lines = safe.split('\n');
   const inline = (line) => line.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
@@ -154,7 +154,10 @@ function renderMarkdown(text, charts = new Map(), summaryIndexes = null) {
       continue;
     }
     if (line.startsWith('# ')) blocks.push(`<h2>${inline(line.slice(2))}</h2>`);
-    else if (line.startsWith('## ')) blocks.push(`<h3>${inline(line.slice(3))}</h3>`);
+    else if (line.startsWith('## ')) {
+      const emptySummary = line === '## AI 분석' && summaryIndexes?.length > 0 && summaryIndexes.every(index => excludedIndexes.includes(index));
+      blocks.push(`<h3${emptySummary ? ' class="ai-empty-heading"' : ''}>${inline(line.slice(3))}</h3>`);
+    }
     else if (line.startsWith('### ')) {
       const appendix = line.startsWith('### 부록 ');
       blocks.push(`<h4${appendix ? ' class="report-appendix-title"' : ''}>${inline(line.slice(4))}</h4>`);
@@ -162,8 +165,12 @@ function renderMarkdown(text, charts = new Map(), summaryIndexes = null) {
     else if (line.startsWith('- ')) blocks.push(`<p class="report-bullet">${inline(line.slice(2))}</p>`);
     else if (line.startsWith('[[ai]] ')) {
       const index = summaryIndexes?.[summaryIndex++];
-      const remove = index === undefined ? '' : ` <button type="button" class="summary-remove" data-summary-index="${index}" aria-label="요약 문장 제외">제외</button>`;
-      blocks.push(`<p class="ai-annotation">${inline(line.slice(7))}${remove}</p>`);
+      if (index !== undefined && excludedIndexes.includes(index)) {
+        blocks.push(`<p class="ai-annotation ai-annotation-excluded"><span><span class="ai-excluded-label">제외됨</span> ${inline(line.slice(7))}</span><button type="button" class="summary-restore" data-summary-index="${index}" aria-label="요약 문장 ${index + 1} 복원">복원</button></p>`);
+        continue;
+      }
+      const remove = index === undefined ? '' : `<button type="button" class="summary-remove" data-summary-index="${index}" aria-label="요약 문장 ${index + 1} 제외" title="문장 제외"><img src="/icons/ai-summary-close.png" alt="" aria-hidden="true"></button>`;
+      blocks.push(`<p class="ai-annotation"><span>${inline(line.slice(7))}</span>${remove}</p>`);
     }
     else if (line) blocks.push(`<p>${inline(line)}</p>`);
   }
@@ -205,7 +212,11 @@ function renderTrendChart(items, unit = 'monthly') {
   const dots = trend.map((item, index) => {
     if (item.count === null) return '';
     const itemPoint = point(item, index);
-    return '<circle cx="' + itemPoint.x + '" cy="' + itemPoint.y + '" r="4" class="trend-point"><title>' + escapeXml(item.label) + ': ' + item.count.toLocaleString('ko-KR') + '건</title></circle>';
+    // 0건은 실제 값임을 표시하되 연속 구간에서는 시작·끝에만 라벨을 둡니다.
+    const showZero = item.count === 0 && (trend.length <= 12 || index === 0 || index === trend.length - 1
+      || trend[index - 1]?.count !== 0 || trend[index + 1]?.count !== 0);
+    const zeroLabel = showZero ? '<text x="' + itemPoint.x + '" y="' + (itemPoint.y - 9) + '" text-anchor="middle" class="trend-axis">0건</text>' : '';
+    return '<circle cx="' + itemPoint.x + '" cy="' + itemPoint.y + '" r="4" class="trend-point"><title>' + escapeXml(item.label) + ': ' + item.count.toLocaleString('ko-KR') + '건</title></circle>' + zeroLabel;
   }).join('');
   const labelStep = Math.max(1, Math.ceil(trend.length / 7));
   const labels = trend.map((item, index) => index % labelStep === 0 || index === trend.length - 1
@@ -244,7 +255,10 @@ function renderComparisonChart(items, title, key, axisBreakThreshold) {
     const shapes = series.map((entry) => {
       const barWidth = scaleWidth(entry.value); const breakLine = useBreak && entry.value > threshold
         ? '<path d="M ' + (labelWidth + plotWidth * .3 - 3) + ' ' + (entry.y + 2) + ' l 7 14 m 2 -14 l 7 14" class="axis-break"/>' : '';
-      return '<rect x="' + labelWidth + '" y="' + entry.y + '" width="' + barWidth + '" height="15" rx="3" class="' + entry.className + '"><title>' + escapeXml(item.name) + ': ' + entry.value.toLocaleString('ko-KR') + '건</title></rect>' + breakLine + '<text x="' + (labelWidth + plotWidth + 70) + '" y="' + (entry.y + 12) + '" text-anchor="end" class="trend-axis">' + entry.value.toLocaleString('ko-KR') + '</text>';
+      const valueX = entry.value === 0 ? labelWidth + 5 : labelWidth + plotWidth + 70;
+      const anchor = entry.value === 0 ? 'start' : 'end';
+      const valueLabel = entry.value === 0 ? '0건' : entry.value.toLocaleString('ko-KR');
+      return '<rect x="' + labelWidth + '" y="' + entry.y + '" width="' + barWidth + '" height="15" rx="3" class="' + entry.className + '"><title>' + escapeXml(item.name) + ': ' + entry.value.toLocaleString('ko-KR') + '건</title></rect>' + breakLine + '<text x="' + valueX + '" y="' + (entry.y + 12) + '" text-anchor="' + anchor + '" class="trend-axis">' + valueLabel + '</text>';
     }).join('');
     return '<text x="' + (labelWidth - 12) + '" y="' + (y + 22) + '" text-anchor="end" class="trend-axis">' + escapeXml(item.name) + '</text>' + shapes;
   }).join('');
@@ -280,15 +294,17 @@ function renderSelectedChart(chart) {
 
 /** 보고서 본문과 선택된 그래프를 미리보기와 인쇄에 표시합니다. */
 
-function ReportPreview({ markdown, charts, summaryIndexes, onExclude }) {
+function ReportPreview({ markdown, charts, summaryIndexes, excludedIndexes, onExclude, onRestore }) {
   const content = useMemo(() => {
     const figures = new Map(charts.map(chart => [chart.key, renderSelectedChart(chart)]));
-    return renderMarkdown(markdown, figures, summaryIndexes);
-  }, [markdown, charts, summaryIndexes]);
+    return renderMarkdown(markdown, figures, summaryIndexes, excludedIndexes);
+  }, [markdown, charts, summaryIndexes, excludedIndexes]);
 
   function handleClick(event) {
     const button = event.target.closest('.summary-remove');
     if (button && event.currentTarget.contains(button)) onExclude(Number(button.dataset.summaryIndex));
+    const restore = event.target.closest('.summary-restore');
+    if (restore && event.currentTarget.contains(restore)) onRestore(Number(restore.dataset.summaryIndex));
   }
 
   return (
@@ -416,6 +432,9 @@ export default function AiReportPage() {
   const visibleSentences = visibleIndexes.map(index => ({ text: sentences[index] }));
   const markdown = report ? reportType === 'ai'
     ? insertSummary(report.baseReport, visibleSentences) : report.baseReport : '';
+  // 미리보기에서만 제외된 문장을 제자리에 표시해 즉시 복원할 수 있게 합니다.
+  const previewMarkdown = report && reportType === 'ai'
+    ? insertSummary(report.baseReport, sentences.map(text => ({ text }))) : markdown;
   const review = report?.review?.filter(item => !added.some(selected => selected.id === item.id)) ?? [];
 
   async function copyReport() {
@@ -451,8 +470,8 @@ export default function AiReportPage() {
     if (selection.reportType !== 'ai') return;
     try {
       await saveReportFeedback(selection.token, selection.excludedIds, selection.addedIds);
-    } catch {
-      setError('보고서는 출력했지만 요약 선택 기록을 저장하지 못했습니다.');
+    } catch (reason) {
+      setError('보고서 출력을 요청했지만 요약 선택 기록을 저장하지 못했습니다. ' + reason.message);
     }
   }
 
@@ -536,10 +555,6 @@ export default function AiReportPage() {
           </div>
           {report && error && <p className="report-action-error" role="alert">{error}</p>}
           {report && <>
-            {reportType === 'ai' && excluded.length > 0 && <div className="report-restore">
-              {excluded.map(index => <button type="button" key={index}
-                onClick={() => setExcluded(current => current.filter(item => item !== index))}>문장 {index + 1} 복원</button>)}
-            </div>}
             {reportType === 'ai' && review.length > 0 && <details className="report-review">
               <summary>추가 검토 후보</summary>
               {review.map(item => <p key={item.id}>{item.text} <button type="button"
@@ -552,9 +567,11 @@ export default function AiReportPage() {
               <strong>{sheetLoading ? 'Excel 시트를 불러오는 중입니다' : '보고서 생성 중'}</strong></div>
               : error && !report ? <div className="report-empty" role="alert"><strong>{error}</strong>
                 {source === 'db' && <button type="button" onClick={() => setRetry(value => value + 1)}>다시 시도</button>}</div>
-                : report ? <ReportPreview markdown={markdown} charts={report.charts}
-                  summaryIndexes={reportType === 'ai' ? visibleIndexes : undefined}
-                  onExclude={index => setExcluded(current => current.includes(index) ? current : [...current, index])} />
+                : report ? <ReportPreview markdown={previewMarkdown} charts={report.charts}
+                  summaryIndexes={reportType === 'ai' ? sentences.map((_, index) => index) : undefined}
+                  excludedIndexes={excluded}
+                  onExclude={index => setExcluded(current => current.includes(index) ? current : [...current, index])}
+                  onRestore={index => setExcluded(current => current.filter(item => item !== index))} />
                   : <div className="report-empty"><strong>{!period.from || !period.to || period.from > period.to
                     ? '분석 기간을 확인해 주세요' : source === 'file' ? '업로드할 파일을 선택해 주세요' : '보고서를 불러오는 중입니다'}</strong></div>}
           </div>

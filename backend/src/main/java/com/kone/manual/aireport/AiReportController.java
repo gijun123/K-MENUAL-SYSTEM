@@ -6,6 +6,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.dao.DataAccessException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.time.LocalDate;
@@ -16,6 +18,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/statistics/report")
 public class AiReportController {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AiReportController.class);
     private final AiReportService reports;
 
     public AiReportController(AiReportService reports) {
@@ -43,7 +46,19 @@ public class AiReportController {
 
     @PostMapping("/feedback")
     public ResponseEntity<Void> feedback(HttpServletRequest request, @RequestBody ReportFeedback.Request input) {
-        reports.saveFeedback(request, input);
+        try {
+            reports.saveFeedback(request, input);
+        } catch (DataAccessException error) {
+            // SQL이나 요청 자료는 남기지 않고 DB 진단에 필요한 오류 코드만 기록합니다.
+            Throwable cause = error.getMostSpecificCause();
+            if (cause instanceof java.sql.SQLException sql) {
+                log.error("보고서 요약 선택 저장 실패: SQLState={}, code={}", sql.getSQLState(), sql.getErrorCode());
+            } else {
+                log.error("보고서 요약 선택 저장 실패: {}", cause.getClass().getSimpleName());
+            }
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                    "요약 선택 기록을 DB에 저장하지 못했습니다. 서버 로그의 SQL 오류 코드를 확인하세요.");
+        }
         return ResponseEntity.noContent().build();
     }
 
@@ -59,6 +74,11 @@ public class AiReportController {
     @ExceptionHandler(IllegalArgumentException.class)
     ResponseEntity<Map<String, String>> invalid(IllegalArgumentException error) {
         return ResponseEntity.badRequest().body(Map.of("message", error.getMessage()));
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    ResponseEntity<Map<String, String>> statusError(ResponseStatusException error) {
+        return ResponseEntity.status(error.getStatusCode()).body(Map.of("message", java.util.Objects.toString(error.getReason(), "요청을 처리하지 못했습니다.")));
     }
 
     @ExceptionHandler({IOException.class, org.apache.poi.UnsupportedFileFormatException.class,

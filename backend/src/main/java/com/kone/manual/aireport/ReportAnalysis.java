@@ -27,7 +27,8 @@ final class ReportAnalysis {
         @Override public String toString() { return from + " ~ " + to; }
     }
     record Report(String source, String period, String comparison, String conditions, String note,
-                  long total, Long previous, ReportStatistics.Result statistics) {}
+                  long total, Long previous, ReportStatistics.Result statistics,
+                  boolean completeCoverage, boolean textAvailable) {}
 
     private static final Map<String, String> TERMS = Map.of(
             "로그인", "로그인|login|signin", "비밀번호", "비밀번호|비번|패스워드|password",
@@ -68,12 +69,17 @@ final class ReportAnalysis {
     }
 
     static Report analyze(List<Entry> rows, Period range, String source, String conditions, String note, boolean completeCoverage) {
+        return analyze(rows, range, source, conditions, note, completeCoverage, true);
+    }
+
+    static Report analyze(List<Entry> rows, Period range, String source, String conditions, String note,
+                          boolean completeCoverage, boolean textAvailable) {
         Period prior = previous(range);
         ReportStatistics.Result statistics = ReportStatistics.calculate(rows, range, prior, completeCoverage);
         Long previous = statistics.comparable() ? statistics.previous().total() : null;
         // 비교에 필요한 관측 자료가 부족하면 0건으로 추정하지 않습니다.
         if (!statistics.comparable()) note += " 확인되지 않은 날짜가 있어 기간 비교를 생략했습니다.";
         return new Report(source, range.toString(), prior.toString(), conditions, note.strip(),
-                statistics.current().total(), previous, statistics);
+                statistics.current().total(), previous, statistics, completeCoverage, textAvailable);
     }
 }

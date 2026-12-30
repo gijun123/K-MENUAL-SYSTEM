@@ -80,7 +80,7 @@ final class ReportFeedback {
             Set<String> excluded = new HashSet<>(input.excludedIds());
             List<String> lines = ids.stream().filter(id -> !excluded.contains(id)).map(id -> "[[ai]] " + snapshot.sentences().get(id)).toList();
             if (!lines.isEmpty()) {
-                String section = "## 기간 통계 AI 분석 요약\n" + String.join("\n", lines) + "\n\n";
+                String section = "## AI 분석\n" + String.join("\n", lines) + "\n\n";
                 int start = markdown.indexOf("\n## ");
                 if (start >= 0) markdown = markdown.substring(0, start + 1) + section + markdown.substring(start + 1);
             }
@@ -96,11 +96,11 @@ final class ReportFeedback {
     }
     private static Snapshot snapshot(HttpServletRequest request, String token) {
         var session = request.getSession(false);
-        if (session == null) throw invalid();
+        if (session == null) throw expired();
         synchronized (session) {
             @SuppressWarnings("unchecked") Map<String, Snapshot> reports = (Map<String, Snapshot>) session.getAttribute(SESSION_KEY);
             Snapshot result = reports == null ? null : reports.get(token);
-            if (result == null) throw invalid();
+            if (result == null) throw expired();
             return result;
         }
     }
@@ -109,4 +109,5 @@ final class ReportFeedback {
         catch (NoSuchAlgorithmException error) { throw new IllegalStateException(error); }
     }
     private static ResponseStatusException invalid() { return new ResponseStatusException(HttpStatus.BAD_REQUEST, "보고서 피드백을 확인하세요."); }
+    private static ResponseStatusException expired() { return new ResponseStatusException(HttpStatus.BAD_REQUEST, "보고서 세션이 만료됐습니다. 보고서를 다시 생성해 주세요."); }
 }

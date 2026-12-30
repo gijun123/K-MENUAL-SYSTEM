@@ -72,7 +72,7 @@
 .report-drop-zone:focus-within { outline: 2px solid #1a5fa5; outline-offset: 2px; }
 
 .report-actions, .report-restore { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.ai-report :is(.report-clear-file, .report-actions button, .report-restore button, .report-review button, .summary-remove) {
+.ai-report :is(.report-clear-file, .report-actions button, .report-restore button, .report-review button) {
   min-height: 31px;
   padding: 5px 10px;
   border: 1px solid #dce5ea;
@@ -104,8 +104,17 @@
 .report-content h4 { margin: 19px 0 7px; color: #315b73; font-size: 13px; }
 .report-content p { margin: 0 0 10px; }
 .report-content .report-bullet { padding-left: 16px; }
-.report-content .ai-annotation { color: #c52222; }
-.report-content .summary-remove { min-height: 0; padding: 3px 7px; margin-left: 4px; }
+.report-content .ai-annotation { display: grid; grid-template-columns: minmax(0, 1fr) 32px; align-items: center; gap: 12px; margin: 0 0 2px; border-radius: 6px; color: inherit; }
+.report-content .ai-annotation:not(.ai-annotation-excluded):hover { background: #f6f9fb; }
+/* 공통 버튼의 패딩·최소 높이를 적용하지 않아 아이콘 중심을 유지합니다. */
+.ai-report .report-content .summary-remove { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 32px; height: 32px; min-height: 32px; padding: 0; border: 1px solid transparent; border-radius: 50%; background: transparent; cursor: pointer; }
+.ai-report .report-content .summary-remove:hover, .ai-report .report-content .summary-remove:focus-visible { border-color: #9ab6c7; background: #e7f0f5; }
+.ai-report .report-content .summary-remove:focus-visible { outline: 2px solid #527f98; outline-offset: 2px; }
+.report-content .summary-remove img { display: block; flex: none; width: 30px; height: 30px; object-fit: contain; }
+.report-content .ai-annotation-excluded { grid-template-columns: minmax(0, 1fr) auto; padding: 2px 4px; background: #f5f7f8; color: #687b85; }
+.report-content .ai-excluded-label { margin-right: 4px; color: #526978; font-size: 11px; font-weight: 700; }
+.ai-report .report-content .summary-restore { min-height: 28px; padding: 3px 8px; border: 1px solid #cbdbe4; border-radius: 5px; background: #fff; color: #315b73; font-size: 11px; cursor: pointer; }
+.ai-report .report-content .summary-restore:hover, .ai-report .report-content .summary-restore:focus-visible { background: #e7f0f5; outline: 2px solid #527f98; outline-offset: 2px; }
 .report-content .report-table { width: 100%; margin: 9px 0 15px; table-layout: fixed; border-collapse: collapse; line-height: 1.55; }
 .report-content .report-table th, .report-content .report-table td { padding: 8px 10px; border-bottom: 1px solid #dce5ea; text-align: left; overflow-wrap: anywhere; }
 .report-content .report-table th { background: #e5eef3; color: #23495f; }
@@ -140,9 +149,11 @@
   body:has(.ai-report) { background: white; print-color-adjust: exact; }
   .app-shell:has(.ai-report), .ai-report, .report-workspace, .report-result, .report-result-body { display: block; height: auto; min-height: 0; overflow: visible; }
   .app-shell:has(.ai-report) .sidebar, .ai-report > .page-header, .report-input,
-  .report-result-heading, .report-review, .report-restore, .report-action-error, .summary-remove { display: none !important; }
+  .report-result-heading, .report-review, .report-restore, .report-action-error, .summary-remove,
+  .report-content .ai-annotation-excluded, .report-content .ai-empty-heading { display: none !important; }
   .ai-report, .report-result, .report-content { width: 100%; padding: 0; border: 0; box-shadow: none; }
   .report-content { color: #111; font-size: 10.5pt; }
+  .report-content .ai-annotation, .report-content .ai-annotation:hover { display: block; background: transparent; }
   .report-content h3, .report-content h4 { break-after: avoid; }
   .report-content .report-appendix-title { break-before: page; }
   .report-content .report-table thead { display: table-header-group; }

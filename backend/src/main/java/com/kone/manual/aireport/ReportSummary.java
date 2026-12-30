@@ -81,13 +81,6 @@ final class ReportSummary {
                     Map.of("interval", item.label(), "count", peak, "total", trendTotal));
         }
         addTrendChange(candidates, current, trend.size(), trendTotal);
-        for (var item : current.keywords()) if (item.count() >= 3 && current.textCount() > 0) {
-            List<String> tags = new ArrayList<>(List.of("keyword:" + item.name()));
-            if (item.topType() != null && !item.topType().isBlank()) tags.add("category:" + item.topType());
-            add(candidates, "keyword:" + item.name(), "keyword", "keyword:" + item.name(), tags,
-                    .75 * item.count() / current.textCount(), safe(item.name()) + " 관련 문의는 내용이 있는 상담 중 "
-                            + fmt(item.count()) + "건에서 확인됐습니다.", null, Map.of("count", item.count(), "total", current.textCount()));
-        }
         candidates.replaceAll(c -> new Candidate(c.id(), c.kind(), c.group(), c.tags(),
                 c.score() * weights.getOrDefault(c.kind(), 1.0), c.text(), c.phrase(), c.evidence()));
         candidates.sort(Comparator.comparingDouble(Candidate::score).reversed().thenComparing(Candidate::id));

@@ -83,18 +83,48 @@ class AiReportTest {
         assertNull(stats.rate());
         assertTrue(stats.current().displayTrend().stream().anyMatch(item -> Long.valueOf(0).equals(item.count())));
         var document = ReportDocument.render(report, false, ReportCharts.compare(stats), List.of());
-        assertTrue(document.contains("기준값 0건"));
+        assertTrue(document.contains("비교 기간 대비 |"));
+        assertTrue(document.contains("2건 증가"));
+        assertTrue(document.contains("비교 기간 0건 → 대상 기간 2건"));
         assertFalse(document.contains("자료 미확인 |"));
 
         var empty = analyze(List.of(), period, "상담 DB", "전체", "", true);
         assertEquals(0L, empty.statistics().change());
         assertNull(empty.statistics().rate());
-        assertTrue(ReportDocument.render(empty, false, List.of(), List.of()).contains("0건"));
+        assertTrue(ReportDocument.render(empty, false, List.of(), List.of()).contains("변화 없음"));
 
         var prior = List.of(new Entry(previous(period).from(), 2, "충전", "A", "OS", "학교", "A", "교사", java.util.Set.of()));
         var decrease = analyze(prior, period, "상담 DB", "전체", "", true).statistics();
         assertEquals(-2L, decrease.change());
         assertEquals(-100.0, decrease.rate());
+        var decreaseReport = analyze(prior, period, "상담 DB", "전체", "", true);
+        assertTrue(ReportDocument.render(decreaseReport, false, List.of(), List.of()).contains("-100%"));
+    }
+
+    @Test
+    void wordIncludesComparisonChartWhenPreviousPeriodHasNoConsultations() throws Exception {
+        var period = new Period(START, START.plusDays(20));
+        var entries = List.of(new Entry(START, 7, "충전", "A", "OS", "학교", "A", "교사", java.util.Set.of()));
+        var report = analyze(entries, period, "상담 DB", "전체", "", true);
+        var prepared = ReportPreparation.prepare(report, true, java.util.Map.of(), "fixture-zero", true);
+        assertTrue(prepared.charts().stream().anyMatch(chart -> chart.key().equals("comparison-category")));
+        assertTrue(prepared.baseReport().contains("[[chart:comparison-category]]"));
+
+        var feedback = new ReportFeedback(new org.springframework.jdbc.core.JdbcTemplate());
+        var request = new MockHttpServletRequest();
+        feedback.remember(request, prepared);
+        byte[] png;
+        try (var logo = new org.springframework.core.io.ClassPathResource("report/k-one-logo.png").getInputStream()) {
+            png = logo.readAllBytes();
+        }
+        var charts = new java.util.HashMap<String, String>();
+        prepared.charts().forEach(chart -> charts.put(chart.key(), java.util.Base64.getEncoder().encodeToString(png)));
+        var input = new ReportFeedback.WordRequest("fixture-zero", "ai", List.of(), List.of(), charts);
+        try (var document = new XWPFDocument(new ByteArrayInputStream(ReportMarkdownWord.write(feedback.word(request, input))))) {
+            long pictures = document.getParagraphs().stream().flatMap(paragraph -> paragraph.getRuns().stream())
+                    .mapToLong(run -> run.getEmbeddedPictures().size()).sum();
+            assertEquals(prepared.charts().size() + 1, pictures);
+        }
     }
 
     @Test
@@ -106,6 +136,7 @@ class AiReportTest {
         assertEquals(0L, trend.get(0).count());
         assertNull(trend.get(1).count());
         assertFalse(missing.statistics().comparable());
+        assertTrue(ReportDocument.render(missing, false, List.of(), List.of()).contains("비교 자료 없음"));
 
         var complete = ReportFileReader.read(csv("날짜,건수\n2024-02-26,0\n2024-02-27,0\n"
                 + "2024-03-04,2\n2024-03-05,0"), null, from, to);
@@ -116,9 +147,53 @@ class AiReportTest {
                 + "2024-03-04,3\n2024-03-05,1"), null, from, to);
         assertEquals(2L, withBaseline.statistics().change());
         assertEquals(100.0, withBaseline.statistics().rate());
+        assertTrue(ReportDocument.render(withBaseline, false, List.of(), List.of()).contains("+100%"));
 
         var weekly = ReportFileReader.read(csv("날짜,건수\n2024-03-04,0\n2024-03-05,2"), null, from, from.plusDays(14));
         assertNull(weekly.statistics().current().displayTrend().getFirst().count());
+    }
+
+    @Test
+    void reportShowsConfirmedZeroWithoutConfusingMissingFileData() throws Exception {
+        var period = new Period(START, START.plusDays(1));
+        var empty = analyze(List.of(), period, "상담 DB", "전체", "", true);
+        var emptyText = ReportDocument.render(empty, true, List.of(), List.of());
+        assertTrue(emptyText.contains("0개교"));
+        assertTrue(emptyText.contains("대상 기간 상담 0건"));
+        assertFalse(emptyText.contains("가장 많은 날은"));
+
+        var rows = List.of(new Entry(START, 3, "설정", "A", "OS", "학교", "A", "교사", java.util.Set.of()));
+        var report = analyze(rows, period, "상담 DB", "전체", "", true);
+        var comparisons = ReportCharts.compare(report.statistics());
+        var body = ReportDocument.render(report, true, comparisons, List.of());
+        assertTrue(body.contains("| 설정 | 0 | 3 | 3 | 3건 증가 |"));
+        assertFalse(body.contains("산출 불가"));
+
+        var incomplete = ReportFileReader.read(csv("날짜,건수\n2024-03-01,0"), null, period.from(), period.to());
+        var incompleteText = ReportDocument.render(incomplete, true, List.of(), List.of());
+        assertTrue(incompleteText.contains("자료 미확인"));
+        assertTrue(incompleteText.contains("확인된 날짜의 상담은 0건이며 다른 날짜는 자료 미확인입니다."));
+        assertFalse(incompleteText.contains("0개교"));
+        try (var doc = new XWPFDocument(new ByteArrayInputStream(ReportMarkdownWord.write(
+                new ReportMarkdownWord.Request(body, java.util.Map.of()))))) {
+            assertTrue(doc.getTables().stream().flatMap(table -> table.getRows().stream())
+                    .flatMap(row -> row.getTableCells().stream()).anyMatch(cell -> cell.getText().contains("3건 증가")));
+        }
+    }
+
+    @Test
+    void reportOmitsKeywordAnalysisFromTextSummaryChartsAndWord() throws Exception {
+        var rows = List.of(new Entry(START, 5, "설정", "A", "OS", "학교", "A", "교사", keywords("충전 로그인")));
+        var report = analyze(rows, new Period(START, START), "상담 DB", "전체", "", true);
+        var prepared = ReportPreparation.prepare(report, false, java.util.Map.of(), "keyword-test", true);
+        assertFalse(prepared.baseReport().contains("키워드"));
+        assertTrue(prepared.summaryCandidates().stream().noneMatch(item -> item.kind().equals("keyword")));
+        assertTrue(prepared.charts().stream().noneMatch(chart -> chart.key().equals("keyword")));
+        var markdown = prepared.baseReport().replaceAll("(?m)^\\[\\[chart:[^]]+]]$", "");
+        try (var doc = new XWPFDocument(new ByteArrayInputStream(ReportMarkdownWord.write(
+                new ReportMarkdownWord.Request(markdown, java.util.Map.of()))))) {
+            assertTrue(doc.getParagraphs().stream().noneMatch(p -> p.getText().contains("키워드")));
+        }
     }
 
     @Test
@@ -161,16 +236,46 @@ class AiReportTest {
 
     @Test
     void wordContainsOnlyIncludedSentencesAndEvidence() throws Exception {
-        String base = "# 상담 운영 보고서 초안\n## 기간 통계 AI 분석 요약\n[[ai]] 포함 문장\n| 항목 | 건수 |\n| --- | --- |\n| 설정 | 1 |\n";
+        String base = "# 상담 운영 보고서\n## AI 분석\n[[ai]] 포함 문장\n| 항목 | 건수 |\n| --- | --- |\n| 설정 | 1 |\n";
         try (var doc = new XWPFDocument(new ByteArrayInputStream(ReportMarkdownWord.write(new ReportMarkdownWord.Request(base, java.util.Map.of()))))) {
             var text = doc.getParagraphs().stream().map(p -> p.getText()).toList();
             assertTrue(text.contains("포함 문장"));
+            assertTrue(text.contains("상담 운영 보고서"));
+            assertTrue(text.contains("AI 분석"));
             assertFalse(text.contains("제외 문장"));
+            assertTrue(doc.getParagraphs().stream().filter(p -> p.getText().equals("포함 문장"))
+                    .flatMap(p -> p.getRuns().stream()).noneMatch(run -> "C52222".equalsIgnoreCase(run.getColor())));
             assertEquals(1, doc.getTables().size());
         }
         String restored = base.replace("[[ai]] 포함 문장", "[[ai]] 포함 문장\n[[ai]] 제외 문장");
         try (var doc = new XWPFDocument(new ByteArrayInputStream(ReportMarkdownWord.write(new ReportMarkdownWord.Request(restored, java.util.Map.of()))))) {
             assertTrue(doc.getParagraphs().stream().anyMatch(p -> p.getText().equals("제외 문장")));
+        }
+    }
+
+    @Test
+    void wordUsesCurrentSummaryExclusionAndRestoration() throws Exception {
+        var row = new Entry(START, 8, "설정", "A", "OS", "학교", "A", "교사", java.util.Set.of());
+        var report = analyze(List.of(row), new Period(START, START), "상담 DB", "전체", "", true);
+        var prepared = ReportPreparation.prepare(report, false, java.util.Map.of(), "summary-fixture", true);
+        assertFalse(prepared.selectedIds().isEmpty());
+        var feedback = new ReportFeedback(new org.springframework.jdbc.core.JdbcTemplate());
+        var request = new MockHttpServletRequest();
+        feedback.remember(request, prepared);
+        var id = prepared.selectedIds().getFirst();
+        var sentence = prepared.summary().getFirst();
+        var charts = new java.util.HashMap<String, String>();
+        try (var logo = new org.springframework.core.io.ClassPathResource("report/k-one-logo.png").getInputStream()) {
+            String png = java.util.Base64.getEncoder().encodeToString(logo.readAllBytes());
+            prepared.charts().forEach(chart -> charts.put(chart.key(), png));
+        }
+        var excluded = feedback.word(request, new ReportFeedback.WordRequest("summary-fixture", "ai", List.of(id), List.of(), charts));
+        assertFalse(excluded.markdown().contains(sentence));
+        var restored = feedback.word(request, new ReportFeedback.WordRequest("summary-fixture", "ai", List.of(), List.of(), charts));
+        assertTrue(restored.markdown().contains("## AI 분석"));
+        assertTrue(restored.markdown().contains(sentence));
+        try (var doc = new XWPFDocument(new ByteArrayInputStream(ReportMarkdownWord.write(restored)))) {
+            assertTrue(doc.getParagraphs().stream().anyMatch(p -> p.getText().equals(sentence)));
         }
     }
 
@@ -233,5 +338,24 @@ class AiReportTest {
             assertTrue(doc.getParagraphs().stream().noneMatch(p -> result.summary().contains(p.getText())));
             assertTrue(doc.getTables().size() > 0);
         }
+    }
+
+    @Test
+    void feedbackEndpointExplainsDatabaseAndExpiredSessionFailures() throws Exception {
+        var service = org.mockito.Mockito.mock(AiReportService.class);
+        var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new AiReportController(service)).build();
+        var body = "{\"token\":\"fixture\",\"excludedIds\":[],\"addedIds\":[]}";
+        org.mockito.Mockito.doThrow(new org.springframework.dao.DataAccessResourceFailureException("synthetic"))
+                .when(service).saveFeedback(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/statistics/report/feedback")
+                        .contentType("application/json").content(body))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isServiceUnavailable())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.message").value(org.hamcrest.Matchers.containsString("DB에 저장하지 못했습니다")));
+        org.mockito.Mockito.doThrow(new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "보고서 세션이 만료됐습니다."))
+                .when(service).saveFeedback(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/statistics/report/feedback")
+                        .contentType("application/json").content(body))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.message").value(org.hamcrest.Matchers.containsString("세션이 만료")));
     }
 }

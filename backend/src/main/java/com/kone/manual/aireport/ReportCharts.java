@@ -37,8 +37,6 @@ final class ReportCharts {
                 && (item.rate() == null || Math.abs(item.rate()) >= .2))
                 .sorted(Comparator.comparingLong((Comparison item) -> Math.abs(item.change())).reversed()).limit(8).toList();
         if (!changes.isEmpty()) charts.add(new Chart("comparison-category", "comparison", "문의유형별 기간 상담 건수 비교", null, changes, axisBreak(changes)));
-        var keywords = current.keywords().stream().filter(item -> item.count() >= 3).toList();
-        if (keywords.size() >= 2) charts.add(new Chart("keyword", "bar", "문의내용 키워드별 상담 건수", null, keywords.stream().limit(8).toList(), null));
         var schools = includeSchools ? known(current.dimensions().getOrDefault("학교명", List.of())) : List.<ReportStatistics.Count>of();
         long schoolTotal = schools.stream().mapToLong(ReportStatistics.Count::count).sum();
         long topSchools = schools.stream().limit(3).mapToLong(ReportStatistics.Count::count).sum();
