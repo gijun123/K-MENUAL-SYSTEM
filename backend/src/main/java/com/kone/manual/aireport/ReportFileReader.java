@@ -85,7 +85,7 @@ final class ReportFileReader {
         String note = "입력 " + reader.rows + "행 · 날짜 오류 " + reader.invalid + "행 · 중복 제외 " + reader.duplicates + "행.";
         if (!reader.columns.containsKey("category")) note += " 요청구분 열이 없어 해당 분석을 생략했습니다.";
         if (reader.columns.containsKey("count")) note += " 집계표는 행별 건수를 합산하며 키워드 분석을 생략합니다.";
-        return analyze(reader.entries, range, source, "선택한 파일만 · 기간 내 전체", note);
+        return analyze(reader.entries, range, source, "선택한 파일만 · 기간 내 전체", note, false);
     }
 
     private static boolean excel(MultipartFile file) throws IOException {

@@ -67,12 +67,12 @@ final class ReportAnalysis {
         return f.owner() == null ? "전체 상담" : "본인 상담";
     }
 
-    static Report analyze(List<Entry> rows, Period range, String source, String conditions, String note) {
+    static Report analyze(List<Entry> rows, Period range, String source, String conditions, String note, boolean completeCoverage) {
         Period prior = previous(range);
-        ReportStatistics.Result statistics = ReportStatistics.calculate(rows, range, prior);
+        ReportStatistics.Result statistics = ReportStatistics.calculate(rows, range, prior, completeCoverage);
         Long previous = statistics.comparable() ? statistics.previous().total() : null;
         // 비교에 필요한 관측 자료가 부족하면 0건으로 추정하지 않습니다.
-        if (!statistics.comparable()) note += " 비교 자료가 없거나 누락된 월이 있어 증감을 생략했습니다.";
+        if (!statistics.comparable()) note += " 확인되지 않은 날짜가 있어 기간 비교를 생략했습니다.";
         return new Report(source, range.toString(), prior.toString(), conditions, note.strip(),
                 statistics.current().total(), previous, statistics);
     }

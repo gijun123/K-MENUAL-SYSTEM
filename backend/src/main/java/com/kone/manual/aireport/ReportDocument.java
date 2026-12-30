@@ -31,7 +31,7 @@ final class ReportDocument {
         Collections.addAll(lines, "**대상 기간**  " + report.period(), "**비교 기간**  " + report.comparison() + " (" + basis + ")",
                 "**작성일**  " + LocalDate.now(ZoneId.of("Asia/Seoul")), "", "## 1. 사업 운영 요약");
         List<String> headings = new ArrayList<>(List.of("전체 상담 건수", "비교 기간 대비 증감률"));
-        List<String> values = new ArrayList<>(List.of(c.rows() > 0 ? fmt(c.total()) + "건" : "자료 미확인", pct(report.statistics().rate())));
+        List<String> values = new ArrayList<>(List.of(c.rows() > 0 || c.missingMonths().isEmpty() ? fmt(c.total()) + "건" : "자료 미확인", pct(report.statistics().rate())));
         if (schools) {
             headings.add("문의 학교 수");
             long count = known(c.dimensions().getOrDefault("학교명", List.of())).size();
@@ -60,7 +60,7 @@ final class ReportDocument {
                 c.displayTrend().stream().map(t -> List.of(t.label(), t.count() == null ? "자료 미확인" : fmt(t.count()))).toList());
         chart(lines, chartKeys, "trend");
         var observed = c.displayTrend().stream().filter(t -> t.count() != null).toList();
-        if (!observed.isEmpty()) {
+        if (!observed.isEmpty() && c.total() > 0) {
             long max = observed.stream().mapToLong(ReportStatistics.Trend::count).max().orElse(0);
             var peaks = observed.stream().filter(t -> t.count() == max).map(ReportStatistics.Trend::label).toList();
             comment(lines, "문의가 가장 많은 기간은 " + labels(peaks, "개") + "이며 각 " + fmt(max) + "건입니다.");

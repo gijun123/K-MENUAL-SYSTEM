@@ -63,12 +63,62 @@ class AiReportTest {
                 + "3,2024-02-30,기타,테스트");
         var result = ReportFileReader.read(file, null, START, END);
         assertEquals(1, result.total());
-        assertEquals(1L, result.previous());
+        assertNull(result.previous());
         assertTrue(result.note().contains("중복 제외 1"));
         assertTrue(result.note().contains("날짜 오류 1"));
         var words = result.statistics().current().keywords();
         assertEquals(2, words.size());
         assertTrue(words.stream().allMatch(item -> item.count() == 1));
+    }
+
+    @Test
+    void databaseTreatsEmptyDatesAsZeroAndHandlesZeroBaseline() {
+        var period = new Period(START, START.plusDays(20));
+        var entries = List.of(new Entry(START.plusDays(7), 2, "충전", "A", "OS", "학교", "A", "교사", java.util.Set.of()));
+        var report = analyze(entries, period, "상담 DB", "전체", "", true);
+        var stats = report.statistics();
+        assertTrue(stats.comparable());
+        assertEquals(0L, stats.previous().total());
+        assertEquals(2L, stats.change());
+        assertNull(stats.rate());
+        assertTrue(stats.current().displayTrend().stream().anyMatch(item -> Long.valueOf(0).equals(item.count())));
+        var document = ReportDocument.render(report, false, ReportCharts.compare(stats), List.of());
+        assertTrue(document.contains("기준값 0건"));
+        assertFalse(document.contains("자료 미확인 |"));
+
+        var empty = analyze(List.of(), period, "상담 DB", "전체", "", true);
+        assertEquals(0L, empty.statistics().change());
+        assertNull(empty.statistics().rate());
+        assertTrue(ReportDocument.render(empty, false, List.of(), List.of()).contains("0건"));
+
+        var prior = List.of(new Entry(previous(period).from(), 2, "충전", "A", "OS", "학교", "A", "교사", java.util.Set.of()));
+        var decrease = analyze(prior, period, "상담 DB", "전체", "", true).statistics();
+        assertEquals(-2L, decrease.change());
+        assertEquals(-100.0, decrease.rate());
+    }
+
+    @Test
+    void filesDistinguishExplicitZeroFromMissingDatesAndComparison() throws Exception {
+        LocalDate from = LocalDate.of(2024, 3, 4);
+        LocalDate to = from.plusDays(1);
+        var missing = ReportFileReader.read(csv("날짜,건수\n2024-03-04,0"), null, from, to);
+        var trend = missing.statistics().current().displayTrend();
+        assertEquals(0L, trend.get(0).count());
+        assertNull(trend.get(1).count());
+        assertFalse(missing.statistics().comparable());
+
+        var complete = ReportFileReader.read(csv("날짜,건수\n2024-02-26,0\n2024-02-27,0\n"
+                + "2024-03-04,2\n2024-03-05,0"), null, from, to);
+        assertTrue(complete.statistics().comparable());
+        assertEquals(2L, complete.statistics().change());
+        assertNull(complete.statistics().rate());
+        var withBaseline = ReportFileReader.read(csv("날짜,건수\n2024-02-26,2\n2024-02-27,0\n"
+                + "2024-03-04,3\n2024-03-05,1"), null, from, to);
+        assertEquals(2L, withBaseline.statistics().change());
+        assertEquals(100.0, withBaseline.statistics().rate());
+
+        var weekly = ReportFileReader.read(csv("날짜,건수\n2024-03-04,0\n2024-03-05,2"), null, from, from.plusDays(14));
+        assertNull(weekly.statistics().current().displayTrend().getFirst().count());
     }
 
     @Test
@@ -131,7 +181,7 @@ class AiReportTest {
         for (int index = 0; index < 8; index++) {
             rows.add(new Entry(START, 1, "로그인", "A", "OS", "학교", "A", "교사", keywords("로그인 로그인 충전")));
         }
-        var report = analyze(rows, new Period(START, START), "합성", "전체", "");
+        var report = analyze(rows, new Period(START, START), "합성", "전체", "", false);
         assertEquals(8, report.total());
         assertEquals(4L, report.previous());
         var summary = ReportSummary.build(report, ReportCharts.compare(report.statistics()), true, java.util.Map.of());

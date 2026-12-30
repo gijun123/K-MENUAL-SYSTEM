@@ -32,18 +32,30 @@ final class ReportStatistics {
                     List<Cross> attributeTypes) {}
     record Result(Snapshot current, Snapshot previous, boolean comparable, Long change, Double rate) {}
 
-    static Result calculate(List<Entry> rows, Period currentPeriod, Period previousPeriod) {
-        Snapshot current = summarize(rows, currentPeriod);
-        Snapshot previous = summarize(rows, previousPeriod);
-        boolean comparable = current.rows() > 0 && previous.rows() > 0
-                && current.missingMonths().isEmpty() && previous.missingMonths().isEmpty();
+    static Result calculate(List<Entry> rows, Period currentPeriod, Period previousPeriod, boolean completeCoverage) {
+        Snapshot current = summarize(rows, currentPeriod, completeCoverage);
+        Snapshot previous = summarize(rows, previousPeriod, completeCoverage);
+        boolean comparable = covers(current, currentPeriod) && covers(previous, previousPeriod);
         return new Result(current, previous, comparable, comparable ? current.total() - previous.total() : null,
                 comparable && previous.total() > 0
                         ? 100.0 * (current.total() - previous.total()) / previous.total() : null);
     }
 
-    private static Snapshot summarize(List<Entry> entries, Period period) {
+    private static boolean covers(Snapshot snapshot, Period period) {
+        for (LocalDate date = period.from(); !date.isAfter(period.to()); date = date.plusDays(1)) {
+            if (!snapshot.days().containsKey(date.toString())) return false;
+        }
+        return true;
+    }
+
+    private static Snapshot summarize(List<Entry> entries, Period period, boolean completeCoverage) {
         Map<String, Long> days = new TreeMap<>();
+        // DB 조회 범위는 누락 없이 확인되므로 상담이 없는 날짜도 0건입니다.
+        if (completeCoverage) {
+            for (LocalDate date = period.from(); !date.isAfter(period.to()); date = date.plusDays(1)) {
+                days.put(date.toString(), 0L);
+            }
+        }
         Map<String, Long> observedMonths = new TreeMap<>();
         Map<String, Long> categories = new LinkedHashMap<>();
         Map<String, Map<String, Long>> dimensions = new LinkedHashMap<>();
@@ -60,7 +72,6 @@ final class ReportStatistics {
             if (row.date() == null || !period.contains(row.date())) continue;
             if (row.count() == 0 && weekend(row.date())) {
                 weekendZeroRows++;
-                continue;
             }
             rowCount++;
             total += row.count();
@@ -95,6 +106,14 @@ final class ReportStatistics {
              month = month.plusMonths(1)) {
             String key = month.toString();
             Long count = observedMonths.get(key);
+            if (completeCoverage && count == null) count = 0L;
+            if (!completeCoverage) {
+                LocalDate first = month.atDay(1).isBefore(period.from()) ? period.from() : month.atDay(1);
+                LocalDate last = month.atEndOfMonth().isAfter(period.to()) ? period.to() : month.atEndOfMonth();
+                for (LocalDate date = first; !date.isAfter(last); date = date.plusDays(1)) {
+                    if (!days.containsKey(date.toString())) { count = null; break; }
+                }
+            }
             months.put(key, count);
             if (count == null) missingMonths.add(key);
         }
@@ -121,7 +140,7 @@ final class ReportStatistics {
                 textCount, unmatched, rankedKeywords, osTypes, attributeTypes);
     }
 
-    /** 기록이 없는 평일·기간은 null로 두어 0건으로 오인하지 않도록 합니다. */
+    /** 파일에서 확인되지 않은 날짜가 포함된 구간은 0건으로 추정하지 않습니다. */
     private static List<Trend> trends(Period period, String unit, Map<String, Long> days, Map<String, Long> months) {
         List<Trend> result = new ArrayList<>();
         if (unit.equals("monthly")) {
@@ -133,18 +152,17 @@ final class ReportStatistics {
         } else if (unit.equals("daily")) {
             for (LocalDate date = period.from(); !date.isAfter(period.to()); date = date.plusDays(1)) {
                 Long count = days.get(date.toString());
-                if (count != null || !weekend(date)) {
-                    result.add(new Trend(date.toString(), date.toString().substring(5), count, true));
-                }
+                result.add(new Trend(date.toString(), date.toString().substring(5), count, true));
             }
         } else {
             for (LocalDate start = period.from(); !start.isAfter(period.to()); ) {
                 LocalDate end = start.with(TemporalAdjusters.next(DayOfWeek.MONDAY)).minusDays(1);
                 if (end.isAfter(period.to())) end = period.to();
-                Long count = null;
+                Long count = 0L;
                 for (LocalDate day = start; !day.isAfter(end); day = day.plusDays(1)) {
                     Long daily = days.get(day.toString());
-                    if (daily != null) count = (count == null ? 0 : count) + daily;
+                    if (daily == null) { count = null; break; }
+                    count += daily;
                 }
                 result.add(new Trend(start + " ~ " + end, start.toString().substring(5) + "~" + end.toString().substring(5),
                         count, java.time.temporal.ChronoUnit.DAYS.between(start, end) == 6));

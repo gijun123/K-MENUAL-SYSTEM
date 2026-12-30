@@ -40,7 +40,7 @@ final class AiReportService {
                     label(row.getString("school_name")), label(row.getString("username")), label(row.getString("requester_category")),
                     keywords(content), dimensions, content != null && !content.isBlank(), content);
         }, query.parameters().toArray());
-        return prepare(request, analyze(rows, range, "상담 DB", conditions(f), ""), schools);
+        return prepare(request, analyze(rows, range, "상담 DB", conditions(f), "", true), schools);
     }
     ReportPreparation.Prepared file(HttpServletRequest request, MultipartFile file, String sheet, LocalDate from, LocalDate to, boolean schools) throws IOException {
         return prepare(request, ReportFileReader.read(file, sheet, from, to), schools);
